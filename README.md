@@ -43,7 +43,7 @@ dotnet run --project 03-todo-manager-console.csproj
 dotnet run --project 03-todo-manager-console.csproj -- --storage ./demo/todos.json
 ```
 
-Lege mit `3` eine Beispielaufgabe an, beende die App mit `7` und starte sie mit demselben Pfad erneut. Mit `2` lässt sich die gespeicherte Aufgabe suchen. Ohne `--storage` verwendet die App wie bisher den lokalen Anwendungsordner. Ein Eingabeabbruch während einer neuen oder bearbeiteten Aufgabe speichert keine unvollständige Änderung; eine bewusst leere Beschreibung ist weiterhin erlaubt. Für dieselbe JSON-Datei ist nur eine Sitzung gleichzeitig möglich, damit sie keine Aufgaben einer anderen Sitzung überschreibt. Eine leere `.lock`-Datei bleibt daneben liegen; nach dem Beenden ist die Sperre frei.
+Lege mit `3` eine Beispielaufgabe an, beende die App mit `7` und starte sie mit demselben Pfad erneut. Mit `2` lässt sich die gespeicherte Aufgabe suchen. Ohne `--storage` verwendet die App wie bisher den lokalen Anwendungsordner. Ein Eingabeabbruch während einer neuen oder bearbeiteten Aufgabe speichert keine unvollständige Änderung; eine bewusst leere Beschreibung ist weiterhin erlaubt. Für dieselbe JSON-Datei ist nur eine Sitzung gleichzeitig möglich, damit sie keine Aufgaben einer anderen Sitzung überschreibt. Symbolische Dateiverknüpfungen verwenden dasselbe Ziel und dieselbe Sperre; die Verknüpfung bleibt erhalten. Eine leere `.lock`-Datei bleibt neben der Zieldatei liegen; nach dem Beenden ist die Sperre frei.
 
 ## Tests
 

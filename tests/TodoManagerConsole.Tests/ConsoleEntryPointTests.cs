@@ -88,6 +88,54 @@ public sealed class ConsoleEntryPointTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SymbolicLinkKeepsTheLinkAndSavesToTheTargetOnLinux(bool targetExists)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        var alias = Path.Combine(_directory, "alias.json");
+        if (targetExists) await File.WriteAllTextAsync(StoragePath, "[]");
+        File.CreateSymbolicLink(alias, Path.GetRelativePath(_directory, StoragePath));
+
+        var written = await RunAsync("3\nAufgabe über Verknüpfung\n\n\n7\n", "--storage", alias);
+        Assert.Equal(0, written.ExitCode);
+        Assert.NotNull(new FileInfo(alias).LinkTarget);
+        Assert.True(File.Exists(StoragePath));
+        Assert.Contains("Aufgabe", await File.ReadAllTextAsync(StoragePath));
+    }
+
+    [Fact]
+    public async Task SymbolicLinkSharesTheTargetsSessionLockOnLinux()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        var alias = Path.Combine(_directory, "alias.json");
+        await File.WriteAllTextAsync(StoragePath, "[]");
+        File.CreateSymbolicLink(alias, StoragePath);
+        using var first = Start("--storage", StoragePath);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            Assert.Contains("ToDo-Manager", await first.StandardOutput.ReadLineAsync(timeout.Token));
+            var competing = await RunAsync("", "--storage", alias);
+            Assert.Equal(1, competing.ExitCode);
+            Assert.Contains("Speicherdatei belegt", competing.Error);
+            Assert.NotNull(new FileInfo(alias).LinkTarget);
+        }
+        finally
+        {
+            if (!first.HasExited)
+            {
+                first.Kill(entireProcessTree: true);
+                await first.WaitForExitAsync();
+            }
+        }
+    }
+
     private static Process Start(params string[] arguments)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")

@@ -35,6 +35,15 @@ catch (ArgumentException ex)
 FileStream storageLock;
 try
 {
+    var location = new FileInfo(storagePath);
+    // Use the target for both saving and locking. Replacing the alias itself
+    // would break the link and leave two independent task files.
+    if (location.LinkTarget is not null)
+    {
+        storagePath = location.ResolveLinkTarget(returnFinalTarget: true)?.FullName
+            ?? throw new IOException("Die Verknüpfung zum Speicherziel konnte nicht aufgelöst werden.");
+    }
+
     storageLock = StorageSessionLock.Acquire(storagePath);
 }
 catch (IOException ex)
