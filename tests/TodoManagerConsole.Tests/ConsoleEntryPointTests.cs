@@ -24,6 +24,41 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.DoesNotContain("Nur im Demo", reopened.Out);
     }
 
+    [Theory]
+    [InlineData("", "Mathematik üben", "Testlauf exportieren")]
+    [InlineData("  B24   Mathe  ", "Mathematik üben", "Projekt-README prüfen")]
+    [InlineData("Testlauf", "Keine passenden offenen ToDos gefunden.", "Testlauf exportieren")]
+    public async Task OpenSearchExcludesCompletedTasks(string query, string expected, string excluded)
+    {
+        var result = await RunAsync($"8\n{query}\n\n7\n", "--demo");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains(expected, result.Out);
+        Assert.DoesNotContain(excluded, result.Out);
+    }
+
+    [Fact]
+    public async Task OpenSearchReflectsCompletionWithinTheSameSession()
+    {
+        var result = await RunAsync("5\n1\n\n8\nB24 Mathe\n\n7\n", "--demo");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("Keine passenden offenen ToDos gefunden.", result.Out);
+    }
+
+    [Fact]
+    public async Task OpenSearchEndOfInputDoesNotListTasks()
+    {
+        var result = await RunAsync("8\n", "--demo");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("Suche abgebrochen.", result.Out);
+        Assert.DoesNotContain("Mathematik üben", result.Out);
+    }
+
     [Fact]
     public async Task DemoNeverOpensAnExplicitStorageFile()
     {

@@ -116,6 +116,7 @@ static async Task<int> RunConsoleAsync(IFileStorage storage, bool demo = false)
         Console.WriteLine("5) ToDo Status wechseln");
         Console.WriteLine("6) ToDo löschen");
         Console.WriteLine("7) Beenden");
+        Console.WriteLine("8) Offene ToDos suchen");
         Console.WriteLine();
 
         Console.Write("Auswahl: ");
@@ -161,8 +162,12 @@ static async Task<int> RunConsoleAsync(IFileStorage storage, bool demo = false)
                     shouldRun = false;
                     Console.WriteLine("Programm beendet.");
                     break;
+                case "8":
+                    SearchTodos(todoService, openOnly: true);
+                    Pause();
+                    break;
                 default:
-                    Console.WriteLine("Bitte wähle eine Option von 1 bis 7.");
+                    Console.WriteLine("Bitte wähle eine Option von 1 bis 8.");
                     Pause();
                     break;
             }
@@ -182,9 +187,9 @@ static async Task<int> RunConsoleAsync(IFileStorage storage, bool demo = false)
     return 0;
 }
 
-static void SearchTodos(ITodoService service)
+static void SearchTodos(ITodoService service, bool openOnly = false)
 {
-    Console.Write("Suchbegriff: ");
+    Console.Write(openOnly ? "Suchbegriff (Enter zeigt alle offenen ToDos): " : "Suchbegriff: ");
     var search = Console.ReadLine();
     if (search is null)
     {
@@ -193,10 +198,14 @@ static void SearchTodos(ITodoService service)
     }
 
     var filteredItems = service.GetAll(search);
+    if (openOnly)
+    {
+        filteredItems = filteredItems.Where(item => !item.IsCompleted).ToList();
+    }
 
     if (filteredItems.Count == 0)
     {
-        Console.WriteLine("Keine passenden ToDos gefunden.");
+        Console.WriteLine(openOnly ? "Keine passenden offenen ToDos gefunden." : "Keine passenden ToDos gefunden.");
         return;
     }
 
