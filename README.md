@@ -17,7 +17,7 @@ Aufgaben werden atomar als JSON im lokalen Anwendungsordner gespeichert und beim
 Bei ungültigem oder leerem JSON wird die Originaldatei unverändert in eine
 eindeutige Sicherungsdatei neben `todos.json` verschoben. Die Konsole zeigt den
 Sicherungspfad an; danach kann mit einer leeren Liste weitergearbeitet werden.
-Auch `null` und Listen mit `null`-Einträgen werden als beschädigt behandelt. Andere gültige JSON-Wurzeltypen, etwa ein versionsmarkierter Export statt einer Aufgabenliste, bleiben am ursprünglichen Pfad. Die App bricht ab und speichert nichts.
+Auch `null` und Listen mit `null`-Einträgen werden als beschädigt behandelt. Gültiges JSON in einem nicht unterstützten Format, etwa ein versionsmarkierter Export oder ein Feld mit einem unerwarteten Werttyp, bleibt am ursprünglichen Pfad. Die App bricht ab und speichert nichts.
 
 Gewöhnliche Lese- und Berechtigungsfehler führen weiterhin zum Abbruch. Wird statt der JSON-Datei ein vorhandenes Verzeichnis angegeben, startet die App nicht mit einer scheinbar leeren Liste.
 Schlägt die Sicherung fehl, bleibt Speichern gesperrt, bis die Datei erfolgreich

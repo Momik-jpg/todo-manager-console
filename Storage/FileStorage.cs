@@ -6,6 +6,10 @@ namespace TodoManagerConsole.Storage;
 
 public sealed class FileStorage : IFileStorage
 {
+    private const string UnsupportedFormatMessage =
+        "Die Datei verwendet ein nicht unterstütztes Speicherformat. " +
+        "Die Originaldatei bleibt unverändert.";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true
@@ -50,12 +54,20 @@ public sealed class FileStorage : IFileStorage
             {
                 // Valid JSON may be a different export or a newer versioned format.
                 // Leave it in place rather than opening an apparently empty store.
-                throw new InvalidDataException(
-                    "Die Datei verwendet ein nicht unterstütztes Speicherformat. " +
-                    "Die Originaldatei bleibt unverändert.");
+                throw new InvalidDataException(UnsupportedFormatMessage);
             }
             RejectDuplicateTaskFields(document.RootElement);
-            var items = document.RootElement.Deserialize<List<TodoStorageModel>>(JsonOptions);
+            List<TodoStorageModel>? items;
+            try
+            {
+                items = document.RootElement.Deserialize<List<TodoStorageModel>>(JsonOptions);
+            }
+            catch (JsonException error)
+            {
+                // The JSON was parsed successfully. An unsupported value type
+                // is not a reason to move the store and start from scratch.
+                throw new InvalidDataException(UnsupportedFormatMessage, error);
+            }
             if (items is null || items.Any(item => item is null))
             {
                 throw new JsonException("Die ToDo-Datei muss eine Liste mit gültigen Einträgen enthalten.");

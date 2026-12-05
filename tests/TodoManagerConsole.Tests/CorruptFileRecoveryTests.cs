@@ -71,7 +71,9 @@ public sealed class CorruptFileRecoveryTests : IDisposable
     [InlineData("""{"schemaVersion":2,"items":[{"Title":"Nur im neueren Format"}]}""")]
     [InlineData("""{"export":"not-a-task-list"}""")]
     [InlineData("true")]
-    public async Task ValidJsonInAnUnsupportedTopLevelFormatRemainsInPlace(string original)
+    [InlineData("""[{"Title":{"de":"Aufgabe","en":"Task"}}]""")]
+    [InlineData("""[{"IsCompleted":"later"}]""")]
+    public async Task SyntacticallyValidJsonInAnUnsupportedFormatRemainsInPlace(string original)
     {
         await File.WriteAllTextAsync(FilePath, original);
         var before = await File.ReadAllBytesAsync(FilePath);
