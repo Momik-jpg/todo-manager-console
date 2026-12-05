@@ -8,6 +8,58 @@ public sealed class ConsoleEntryPointTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"todo-console-{Guid.NewGuid():N}");
     private string StoragePath => Path.Combine(_directory, "demo", "todo file.json");
 
+    [Fact]
+    public async Task DemoSearchesSampleTasksAndDiscardsChangesOnRestart()
+    {
+        var used = await RunAsync("2\nmathe b24\n\n3\nNur im Demo\nSynthetisch\n\n2\nNur im Demo\n\n7\n", "--demo");
+        Assert.Equal(0, used.ExitCode);
+        Assert.Contains("Änderungen gehen beim Beenden verloren", used.Out);
+        Assert.Contains("Mathematik üben", used.Out);
+        Assert.Contains("Nur im Demo", used.Out);
+        Assert.Empty(used.Error);
+
+        var reopened = await RunAsync("1\n\n7\n", "--demo");
+        Assert.Equal(0, reopened.ExitCode);
+        Assert.Contains("Mathematik üben", reopened.Out);
+        Assert.DoesNotContain("Nur im Demo", reopened.Out);
+    }
+
+    [Fact]
+    public async Task DemoNeverOpensAnExplicitStorageFile()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, "unrelated bytes");
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("", "--demo", "--storage", StoragePath);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("--demo", result.Error);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Equal(new[] { StoragePath }, Directory.GetFiles(Path.GetDirectoryName(StoragePath)!));
+    }
+
+    [Fact]
+    public async Task DemoDoesNotReadOrAlterDefaultStorageOnLinux()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        string dataHome = Path.Combine(_directory, "data");
+        string defaultPath = Path.Combine(dataHome, "TodoManagerConsole", "todos.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(defaultPath)!);
+        await File.WriteAllTextAsync(defaultPath, "a deliberately invalid, fictional task file");
+        byte[] before = await File.ReadAllBytesAsync(defaultPath);
+        var start = CreateStartInfo("--demo");
+        start.Environment["XDG_DATA_HOME"] = dataHome;
+
+        var result = await RunAsync("1\n\n3\nFiktive Aufgabe\n\n\n7\n", start);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Mathematik üben", result.Out);
+        Assert.Empty(result.Error);
+        Assert.Equal(before, await File.ReadAllBytesAsync(defaultPath));
+        Assert.Equal(new[] { defaultPath }, Directory.GetFiles(Path.GetDirectoryName(defaultPath)!));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("\"Id\":\"00000000-0000-0000-0000-000000000000\",")]

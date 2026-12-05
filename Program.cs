@@ -9,11 +9,17 @@ if (Console.IsOutputRedirected || Console.IsErrorRedirected)
     Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 }
 
-const string Usage = "Aufruf: TodoManagerConsole [--storage PFAD_ZUR_JSON_DATEI]";
+const string Usage = "Aufruf: TodoManagerConsole [--demo | --storage PFAD_ZUR_JSON_DATEI]";
 if (args is ["--help"] or ["-h"])
 {
     Console.WriteLine(Usage);
     return 0;
+}
+
+// The demo takes this path before resolving a profile folder or opening any file.
+if (args is ["--demo"])
+{
+    return await RunConsoleAsync(new DemoStorage(), demo: true);
 }
 
 string storagePath;
@@ -76,100 +82,105 @@ catch (UnauthorizedAccessException ex)
 }
 
 using var heldStorageLock = storageLock;
-var fileStorage = new FileStorage(storagePath);
-ITodoService todoService = new TodoService(new TodoList(), fileStorage);
+return await RunConsoleAsync(new FileStorage(storagePath));
 
-try
+static async Task<int> RunConsoleAsync(IFileStorage storage, bool demo = false)
 {
-    await todoService.InitializeAsync();
-    if (fileStorage.LastRecoveryBackupPath is { } backupPath)
-    {
-        Console.Error.WriteLine($"Die beschädigte ToDo-Datei wurde gesichert: {backupPath}");
-        Console.Error.WriteLine("Der ToDo-Manager startet mit einer leeren Liste.");
-    }
-}
-catch (Exception ex)
-{
-    Console.Error.WriteLine($"Die gespeicherten ToDos konnten nicht geladen werden: {ex.Message}");
-    return 1;
-}
-
-var shouldRun = true;
-
-while (shouldRun)
-{
-    Console.WriteLine("=== ToDo-Manager (OOP + JSON) ===");
-    Console.WriteLine("1) Alle ToDos anzeigen");
-    Console.WriteLine("2) ToDos suchen");
-    Console.WriteLine("3) ToDo erstellen");
-    Console.WriteLine("4) ToDo bearbeiten");
-    Console.WriteLine("5) ToDo Status wechseln");
-    Console.WriteLine("6) ToDo löschen");
-    Console.WriteLine("7) Beenden");
-    Console.WriteLine();
-
-    Console.Write("Auswahl: ");
-    var choice = Console.ReadLine();
-
-    if (choice is null)
-    {
-        Console.WriteLine("Eingabe beendet.");
-        break;
-    }
-
-    Console.WriteLine();
+    ITodoService todoService = new TodoService(new TodoList(), storage);
 
     try
     {
-        switch (choice)
+        await todoService.InitializeAsync();
+        if (storage is FileStorage { LastRecoveryBackupPath: { } backupPath })
         {
-            case "1":
-                PrintTodos(todoService);
-                Pause();
-                break;
-            case "2":
-                SearchTodos(todoService);
-                Pause();
-                break;
-            case "3":
-                await CreateTodoAsync(todoService);
-                Pause();
-                break;
-            case "4":
-                await EditTodoAsync(todoService);
-                Pause();
-                break;
-            case "5":
-                await ToggleTodoStatusAsync(todoService);
-                Pause();
-                break;
-            case "6":
-                await DeleteTodoAsync(todoService);
-                Pause();
-                break;
-            case "7":
-                shouldRun = false;
-                Console.WriteLine("Programm beendet.");
-                break;
-            default:
-                Console.WriteLine("Bitte wähle eine Option von 1 bis 7.");
-                Pause();
-                break;
+            Console.Error.WriteLine($"Die beschädigte ToDo-Datei wurde gesichert: {backupPath}");
+            Console.Error.WriteLine("Der ToDo-Manager startet mit einer leeren Liste.");
         }
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"Fehler: {ex.Message}");
-        Pause();
+        Console.Error.WriteLine($"Die gespeicherten ToDos konnten nicht geladen werden: {ex.Message}");
+        return 1;
     }
 
-    if (shouldRun && !Console.IsOutputRedirected)
+    var shouldRun = true;
+
+    while (shouldRun)
     {
-        Console.Clear();
-    }
-}
+        Console.WriteLine("=== ToDo-Manager (OOP + JSON) ===");
+        if (demo) Console.WriteLine("DEMO MIT BEISPIELDATEN. Änderungen gehen beim Beenden verloren.");
+        Console.WriteLine("1) Alle ToDos anzeigen");
+        Console.WriteLine("2) ToDos suchen");
+        Console.WriteLine("3) ToDo erstellen");
+        Console.WriteLine("4) ToDo bearbeiten");
+        Console.WriteLine("5) ToDo Status wechseln");
+        Console.WriteLine("6) ToDo löschen");
+        Console.WriteLine("7) Beenden");
+        Console.WriteLine();
 
-return 0;
+        Console.Write("Auswahl: ");
+        var choice = Console.ReadLine();
+
+        if (choice is null)
+        {
+            Console.WriteLine("Eingabe beendet.");
+            break;
+        }
+
+        Console.WriteLine();
+
+        try
+        {
+            switch (choice)
+            {
+                case "1":
+                    PrintTodos(todoService);
+                    Pause();
+                    break;
+                case "2":
+                    SearchTodos(todoService);
+                    Pause();
+                    break;
+                case "3":
+                    await CreateTodoAsync(todoService);
+                    Pause();
+                    break;
+                case "4":
+                    await EditTodoAsync(todoService);
+                    Pause();
+                    break;
+                case "5":
+                    await ToggleTodoStatusAsync(todoService);
+                    Pause();
+                    break;
+                case "6":
+                    await DeleteTodoAsync(todoService);
+                    Pause();
+                    break;
+                case "7":
+                    shouldRun = false;
+                    Console.WriteLine("Programm beendet.");
+                    break;
+                default:
+                    Console.WriteLine("Bitte wähle eine Option von 1 bis 7.");
+                    Pause();
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Fehler: {ex.Message}");
+            Pause();
+        }
+
+        if (shouldRun && !Console.IsOutputRedirected)
+        {
+            Console.Clear();
+        }
+    }
+
+    return 0;
+}
 
 static void SearchTodos(ITodoService service)
 {

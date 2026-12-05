@@ -42,6 +42,14 @@ dotnet run --project 03-todo-manager-console.csproj
 ### Ausprobieren, ohne deine echten Aufgaben anzufassen
 
 ```powershell
+dotnet run --project 03-todo-manager-console.csproj -- --demo
+```
+
+Die Demo öffnet drei fiktive Aufgaben, darunter eine erledigte. Suche zum Beispiel nach «Mathe B24» oder probiere den Statuswechsel. Die Demo liest und schreibt keine Dateien. Änderungen gehen beim Beenden verloren.
+
+Für eine separate **dauerhafte** Beispieldatei:
+
+```powershell
 dotnet run --project 03-todo-manager-console.csproj -- --storage ./demo/todos.json
 ```
 
