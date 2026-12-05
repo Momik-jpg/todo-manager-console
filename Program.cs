@@ -193,9 +193,9 @@ static async Task CreateTodoAsync(ITodoService service)
 
 static async Task EditTodoAsync(ITodoService service)
 {
-    var selectedId = SelectTodoId(service, "bearbeiten");
+    var selected = SelectTodo(service, "bearbeiten");
 
-    if (selectedId is null)
+    if (selected is null)
     {
         return;
     }
@@ -216,7 +216,7 @@ static async Task EditTodoAsync(ITodoService service)
         return;
     }
 
-    var result = await service.UpdateAsync(selectedId.Value, title, description);
+    var result = await service.UpdateAsync(selected.Id, title, description);
     Console.WriteLine(result.Message);
 }
 
@@ -250,18 +250,26 @@ static async Task ToggleTodoStatusAsync(ITodoService service)
 
 static async Task DeleteTodoAsync(ITodoService service)
 {
-    var selectedId = SelectTodoId(service, "löschen");
-
-    if (selectedId is null)
+    var selected = SelectTodo(service, "löschen");
+    if (selected is null)
     {
         return;
     }
 
-    var result = await service.DeleteAsync(selectedId.Value);
+    Console.Write($"«{selected.Title}» wirklich löschen? [j/N]: ");
+    var answer = Console.ReadLine()?.Trim();
+    if (!string.Equals(answer, "j", StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(answer, "ja", StringComparison.OrdinalIgnoreCase))
+    {
+        Console.WriteLine("Löschen abgebrochen. Keine Änderung gespeichert.");
+        return;
+    }
+
+    var result = await service.DeleteAsync(selected.Id);
     Console.WriteLine(result.Message);
 }
 
-static Guid? SelectTodoId(ITodoService service, string action)
+static TodoItem? SelectTodo(ITodoService service, string action)
 {
     var allItems = service.GetAll();
 
@@ -282,7 +290,7 @@ static Guid? SelectTodoId(ITodoService service, string action)
         return null;
     }
 
-    return allItems[index].Id;
+    return allItems[index];
 }
 
 static bool TryGetSelection(int maxCount, out int selectedIndex)

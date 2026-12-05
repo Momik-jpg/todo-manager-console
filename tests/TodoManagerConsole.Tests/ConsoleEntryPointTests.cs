@@ -136,6 +136,40 @@ public sealed class ConsoleEntryPointTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("Nein\n\n7\n")]
+    [InlineData("\n\n7\n")]
+    public async Task DeletionWithoutExplicitConfirmationKeepsTheSavedFile(string confirmation)
+    {
+        var created = await RunAsync("3\nWichtige Aufgabe\nNicht versehentlich löschen\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, created.ExitCode);
+        var saved = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync($"6\n1\n{confirmation}", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(saved, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Contains("abgebrochen.", result.Out);
+    }
+
+    [Fact]
+    public async Task ConfirmedDeletionRemovesOnlyTheDisplayedTask()
+    {
+        var created = await RunAsync("3\nAufgabe behalten\n\n\n3\nAufgabe löschen\n\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, created.ExitCode);
+
+        var result = await RunAsync("6\n1\n JA \n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("wirklich l", result.Out);
+        Assert.Contains("[j/N]", result.Out);
+        Assert.Contains("ToDo wurde gel", result.Out);
+        var saved = await File.ReadAllTextAsync(StoragePath);
+        Assert.Contains("Aufgabe behalten", saved);
+        Assert.DoesNotContain("Aufgabe l", saved);
+    }
+
     private static Process Start(params string[] arguments)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
