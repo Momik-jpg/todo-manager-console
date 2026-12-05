@@ -1,6 +1,13 @@
+using System.Text;
 using TodoManagerConsole.Models;
 using TodoManagerConsole.Services;
 using TodoManagerConsole.Storage;
+
+// Redirected output is UTF-8 on every platform, including Windows OEM locales.
+if (Console.IsOutputRedirected || Console.IsErrorRedirected)
+{
+    Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+}
 
 const string Usage = "Aufruf: TodoManagerConsole [--storage PFAD_ZUR_JSON_DATEI]";
 if (args is ["--help"] or ["-h"])
