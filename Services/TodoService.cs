@@ -17,6 +17,17 @@ public sealed class TodoService : ITodoService
     public async Task InitializeAsync()
     {
         var storedItems = await _fileStorage.LoadAsync();
+        for (var index = 0; index < storedItems.Count; index++)
+        {
+            // The domain constructor substitutes a new ID for Guid.Empty. Never
+            // do that to a stored item: a restart would change its identity.
+            if (storedItems[index].Id == Guid.Empty)
+            {
+                throw new InvalidDataException(
+                    $"Aufgabe ohne gültige ID an Position {index + 1}. Die Originaldatei bleibt unverändert.");
+            }
+        }
+
         var loadedItems = storedItems.Select(item =>
             new TodoItem(item.Id, item.Title, item.Description, item.IsCompleted, item.CreatedAt, item.CompletedAt)).ToList();
 

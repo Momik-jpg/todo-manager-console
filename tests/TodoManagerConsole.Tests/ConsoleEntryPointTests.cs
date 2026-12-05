@@ -8,6 +8,23 @@ public sealed class ConsoleEntryPointTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"todo-console-{Guid.NewGuid():N}");
     private string StoragePath => Path.Combine(_directory, "demo", "todo file.json");
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"Id\":\"00000000-0000-0000-0000-000000000000\",")]
+    public async Task StoredTaskWithoutStableIdLeavesTheOriginalFileUntouched(string idField)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, "[{" + idField + "\"Title\":\"Original\"}]");
+        var original = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("ohne gültige ID", result.Error);
+        Assert.Equal(original, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
     [Fact]
     public async Task EndOfInputWhenCreatingDoesNotWriteAFile()
     {
