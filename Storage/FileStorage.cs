@@ -45,6 +45,16 @@ public sealed class FileStorage : IFileStorage
                 throw new JsonException("Die ToDo-Datei muss eine Liste mit gültigen Einträgen enthalten.");
             }
 
+            for (var index = 0; index < items.Count; index++)
+            {
+                if (items[index].UnrecognizedFields is { Count: > 0 })
+                {
+                    throw new InvalidDataException(
+                        $"Aufgabe an Position {index + 1} enthält nicht unterstützte Felder. " +
+                        "Öffne die Datei mit der passenden App-Version. Die Originaldatei bleibt unverändert.");
+                }
+            }
+
             _loadFailed = false;
             return items;
         }

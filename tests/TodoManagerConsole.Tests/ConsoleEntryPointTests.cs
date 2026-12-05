@@ -77,6 +77,27 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
     }
 
+    [Theory]
+    [InlineData("\"DueDate\":\"2027-01-01\"")]
+    [InlineData("\"Project\":{\"Name\":\"Fiktiv\"}")]
+    [InlineData("\"IsArchived\":null")]
+    public async Task NewerFieldsLeaveTheOriginalFileUntouched(string unknownField)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        var json = "[{\"Id\":\"8b3e574c-e973-48a4-9ba5-79bbdad0034d\",\"Title\":\"Original\"," +
+                   unknownField + "}]";
+        await File.WriteAllTextAsync(StoragePath, json);
+        var original = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("nicht unterstützte Felder", result.Error);
+        Assert.DoesNotContain("ToDo wurde erstellt.", result.Out);
+        Assert.Equal(original, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
     [Fact]
     public async Task EndOfInputWhenCreatingDoesNotWriteAFile()
     {

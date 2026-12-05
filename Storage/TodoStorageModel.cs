@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace TodoManagerConsole.Storage;
 
 public sealed class TodoStorageModel
@@ -13,4 +16,8 @@ public sealed class TodoStorageModel
     public DateTime CreatedAt { get; set; }
 
     public DateTime? CompletedAt { get; set; }
+
+    // Capture newer fields so FileStorage can refuse a lossy edit.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnrecognizedFields { get; set; }
 }

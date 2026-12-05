@@ -68,6 +68,20 @@ public sealed class CorruptFileRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task UnrecognizedFieldsDoNotQuarantineTheFileAndBlockASubsequentSave()
+    {
+        const string original = """[{"Title":"Original","FutureField":{"Enabled":true}}]""";
+        await File.WriteAllTextAsync(FilePath, original);
+        var storage = new FileStorage(FilePath);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => storage.LoadAsync());
+        Assert.Null(storage.LastRecoveryBackupPath);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Equal(original, await File.ReadAllTextAsync(FilePath));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+    }
+
+    [Fact]
     public async Task MissingFile_StartsEmpty_WithoutRecoveryWarning()
     {
         var storage = new FileStorage(FilePath);
