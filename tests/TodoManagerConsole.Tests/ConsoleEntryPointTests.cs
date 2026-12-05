@@ -463,6 +463,36 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.False(File.Exists(StoragePath + ".lock"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RedirectedUtf8SurvivesAnAccentedStoragePathAndRestart(bool includeBom)
+    {
+        string file = Path.Combine(_directory, "Prüfungen früh", "tâches.json");
+        const string title = "Prüfung Zürich 🧭";
+        const string description = "Käse · résumé · 寒";
+        var create = CreateStartInfo("--storage", file);
+        create.StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: includeBom);
+        var setup = await RunAsync($"3\n{title}\n{description}\n\n7\n", create);
+        Assert.Equal(0, setup.ExitCode);
+        Assert.Empty(setup.Error);
+
+        byte[] original = await File.ReadAllBytesAsync(file);
+        using var records = System.Text.Json.JsonDocument.Parse(original);
+        var record = records.RootElement[0];
+        Assert.Equal(title, record.GetProperty("Title").GetString());
+        Assert.Equal(description, record.GetProperty("Description").GetString());
+
+        var search = CreateStartInfo("--storage", file);
+        search.StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        var reopened = await RunAsync("2\nZÜRICH résume\u0301\n\n7\n", search);
+        Assert.Equal(0, reopened.ExitCode);
+        Assert.Empty(reopened.Error);
+        Assert.Contains(title, reopened.Out);
+        Assert.Contains(description, reopened.Out);
+        Assert.Equal(original, await File.ReadAllBytesAsync(file));
+    }
+
     private static Process Start(params string[] arguments) =>
         Process.Start(CreateStartInfo(arguments)) ?? throw new InvalidOperationException("Could not start the console app.");
 

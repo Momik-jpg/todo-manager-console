@@ -3,6 +3,13 @@ using TodoManagerConsole.Models;
 using TodoManagerConsole.Services;
 using TodoManagerConsole.Storage;
 
+// Decode redirected input without changing the user's interactive console code page.
+if (Console.IsInputRedirected)
+{
+    Console.SetIn(new StreamReader(Console.OpenStandardInput(), Encoding.UTF8,
+        detectEncodingFromByteOrderMarks: false));
+}
+
 // Redirected output is UTF-8 on every platform, including Windows OEM locales.
 if (Console.IsOutputRedirected || Console.IsErrorRedirected)
 {
