@@ -46,6 +46,14 @@ public sealed class FileStorage : IFileStorage
         {
             var bomLength = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
             using var document = JsonDocument.Parse(bytes.AsMemory(bomLength));
+            if (document.RootElement.ValueKind is not (JsonValueKind.Array or JsonValueKind.Null))
+            {
+                // Valid JSON may be a different export or a newer versioned format.
+                // Leave it in place rather than opening an apparently empty store.
+                throw new InvalidDataException(
+                    "Die Datei verwendet ein nicht unterstütztes Speicherformat. " +
+                    "Die Originaldatei bleibt unverändert.");
+            }
             RejectDuplicateTaskFields(document.RootElement);
             var items = document.RootElement.Deserialize<List<TodoStorageModel>>(JsonOptions);
             if (items is null || items.Any(item => item is null))

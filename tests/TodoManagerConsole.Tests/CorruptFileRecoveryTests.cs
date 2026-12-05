@@ -67,6 +67,24 @@ public sealed class CorruptFileRecoveryTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.corrupt-*"));
     }
 
+    [Theory]
+    [InlineData("""{"schemaVersion":2,"items":[{"Title":"Nur im neueren Format"}]}""")]
+    [InlineData("""{"export":"not-a-task-list"}""")]
+    [InlineData("true")]
+    public async Task ValidJsonInAnUnsupportedTopLevelFormatRemainsInPlace(string original)
+    {
+        await File.WriteAllTextAsync(FilePath, original);
+        var before = await File.ReadAllBytesAsync(FilePath);
+        var storage = new FileStorage(FilePath);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => storage.LoadAsync());
+        Assert.Contains("nicht unterstütztes Speicherformat", error.Message);
+        Assert.Null(storage.LastRecoveryBackupPath);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Equal(before, await File.ReadAllBytesAsync(FilePath));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+    }
+
     [Fact]
     public async Task UnrecognizedFieldsDoNotQuarantineTheFileAndBlockASubsequentSave()
     {

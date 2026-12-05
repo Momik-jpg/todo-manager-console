@@ -77,6 +77,23 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
     }
 
+    [Fact]
+    public async Task UnsupportedVersionedStoreStopsBeforeTheMenuAndRemainsInPlace()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        const string json = """{"version":2,"tasks":[{"Title":"Originale Aufgabe"}]}""";
+        await File.WriteAllTextAsync(StoragePath, json);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nTitel der neuen Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("nicht unterstütztes Speicherformat", result.Error);
+        Assert.DoesNotContain("Auswahl:", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
     [Theory]
     [InlineData("\"DueDate\":\"2027-01-01\"")]
     [InlineData("\"Project\":{\"Name\":\"Fiktiv\"}")]
