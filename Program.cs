@@ -2,8 +2,36 @@ using TodoManagerConsole.Models;
 using TodoManagerConsole.Services;
 using TodoManagerConsole.Storage;
 
-var appDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-var storagePath = Path.Combine(appDataDirectory, "TodoManagerConsole", "todos.json");
+const string Usage = "Aufruf: TodoManagerConsole [--storage PFAD_ZUR_JSON_DATEI]";
+if (args is ["--help"] or ["-h"])
+{
+    Console.WriteLine(Usage);
+    return 0;
+}
+
+string storagePath;
+try
+{
+    if (args.Length == 0)
+    {
+        var appDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        storagePath = Path.Combine(appDataDirectory, "TodoManagerConsole", "todos.json");
+    }
+    else if (args is ["--storage", var suppliedPath] && !string.IsNullOrWhiteSpace(suppliedPath))
+    {
+        storagePath = Path.GetFullPath(suppliedPath);
+    }
+    else
+    {
+        Console.Error.WriteLine(Usage);
+        return 2;
+    }
+}
+catch (ArgumentException ex)
+{
+    Console.Error.WriteLine($"Ungültiger Speicherpfad: {ex.Message}");
+    return 2;
+}
 var fileStorage = new FileStorage(storagePath);
 ITodoService todoService = new TodoService(new TodoList(), fileStorage);
 
@@ -19,7 +47,7 @@ try
 catch (Exception ex)
 {
     Console.Error.WriteLine($"Die gespeicherten ToDos konnten nicht geladen werden: {ex.Message}");
-    return;
+    return 1;
 }
 
 var shouldRun = true;
@@ -91,11 +119,13 @@ while (shouldRun)
         Pause();
     }
 
-    if (shouldRun)
+    if (shouldRun && !Console.IsOutputRedirected)
     {
         Console.Clear();
     }
 }
+
+return 0;
 
 static void SearchTodos(ITodoService service)
 {
@@ -116,10 +146,20 @@ static void SearchTodos(ITodoService service)
 static async Task CreateTodoAsync(ITodoService service)
 {
     Console.Write("Titel: ");
-    var title = Console.ReadLine() ?? string.Empty;
+    var title = Console.ReadLine();
+    if (title is null)
+    {
+        Console.WriteLine("Eingabe abgebrochen. Keine Änderung gespeichert.");
+        return;
+    }
 
     Console.Write("Beschreibung (optional): ");
-    var description = Console.ReadLine() ?? string.Empty;
+    var description = Console.ReadLine();
+    if (description is null)
+    {
+        Console.WriteLine("Eingabe abgebrochen. Keine Änderung gespeichert.");
+        return;
+    }
 
     var result = await service.CreateAsync(title, description);
     Console.WriteLine(result.Message);
@@ -135,10 +175,20 @@ static async Task EditTodoAsync(ITodoService service)
     }
 
     Console.Write("Neuer Titel: ");
-    var title = Console.ReadLine() ?? string.Empty;
+    var title = Console.ReadLine();
+    if (title is null)
+    {
+        Console.WriteLine("Eingabe abgebrochen. Keine Änderung gespeichert.");
+        return;
+    }
 
     Console.Write("Neue Beschreibung: ");
-    var description = Console.ReadLine() ?? string.Empty;
+    var description = Console.ReadLine();
+    if (description is null)
+    {
+        Console.WriteLine("Eingabe abgebrochen. Keine Änderung gespeichert.");
+        return;
+    }
 
     var result = await service.UpdateAsync(selectedId.Value, title, description);
     Console.WriteLine(result.Message);

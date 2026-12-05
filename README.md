@@ -30,15 +30,28 @@ geladen wurde. Sicherungen werden nicht automatisch gelöscht.
 - `Program.cs`: Menü und Ablaufsteuerung
 
 ## Start
+
+Voraussetzung: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Im Repository-Ordner:
+
 ```powershell
 dotnet run --project 03-todo-manager-console.csproj
 ```
+
+### Ausprobieren, ohne deine echten Aufgaben anzufassen
+
+```powershell
+dotnet run --project 03-todo-manager-console.csproj -- --storage ./demo/todos.json
+```
+
+Lege mit `3` eine Beispielaufgabe an, beende die App mit `7` und starte sie mit demselben Pfad erneut. Mit `2` lässt sich die gespeicherte Aufgabe suchen. Ohne `--storage` verwendet die App wie bisher den lokalen Anwendungsordner. Ein Eingabeabbruch während einer neuen oder bearbeiteten Aufgabe speichert keine unvollständige Änderung; eine bewusst leere Beschreibung ist weiterhin erlaubt.
 
 ## Tests
 
 ```powershell
 dotnet test tests/TodoManagerConsole.Tests/TodoManagerConsole.Tests.csproj
 ```
+
+Die CI prüft unter Windows und Linux auch das echte Konsolenprogramm mit umgeleiteter Eingabe: Erstellen, Neustart, Suche und unveränderte JSON-Datei bei abgebrochener Bearbeitung.
 
 ## Was ich gelernt habe
 - klare Trennung von UI, Logik und Speicher
