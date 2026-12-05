@@ -81,6 +81,23 @@ public sealed class CorruptFileRecoveryTests : IDisposable
         Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
     }
 
+    [Theory]
+    [InlineData("""[{"Title":"First","Title":"Second"}]""")]
+    [InlineData("""[{"Title":"First","\u0054itle":"Second"}]""")]
+    public async Task DuplicateFieldsDoNotQuarantineTheFileAndBlockSave(string original)
+    {
+        await File.WriteAllTextAsync(FilePath, original);
+        var before = await File.ReadAllBytesAsync(FilePath);
+        var storage = new FileStorage(FilePath);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => storage.LoadAsync());
+        Assert.Contains("doppelte JSON-Felder", error.Message);
+        Assert.Null(storage.LastRecoveryBackupPath);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Equal(before, await File.ReadAllBytesAsync(FilePath));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+    }
+
     [Fact]
     public async Task Utf8BomRemainsReadableAndOwnSuccessiveSavesAreAllowed()
     {

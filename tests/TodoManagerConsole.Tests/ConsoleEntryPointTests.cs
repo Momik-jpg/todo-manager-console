@@ -335,6 +335,22 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task DuplicateTaskFieldsStopTheConsoleWithoutMovingOrRewritingTheFile()
+    {
+        const string fixture = """[{"Id":"809dcbfd-85db-498e-96a6-8c1a31885797","Title":"Vorher","Title":"Nachher"}]""";
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        byte[] before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("doppelte JSON-Felder", result.Error);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(_directory, "*.corrupt-*"));
+    }
+
+    [Fact]
     public async Task ConfirmedDeletionRemovesOnlyTheDisplayedTask()
     {
         var created = await RunAsync("3\nAufgabe behalten\n\n\n3\nAufgabe löschen\n\n\n7\n", "--storage", StoragePath);

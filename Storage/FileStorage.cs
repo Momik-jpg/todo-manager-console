@@ -45,7 +45,9 @@ public sealed class FileStorage : IFileStorage
         try
         {
             var bomLength = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
-            var items = JsonSerializer.Deserialize<List<TodoStorageModel>>(bytes.AsSpan(bomLength), JsonOptions);
+            using var document = JsonDocument.Parse(bytes.AsMemory(bomLength));
+            RejectDuplicateTaskFields(document.RootElement);
+            var items = document.RootElement.Deserialize<List<TodoStorageModel>>(JsonOptions);
             if (items is null || items.Any(item => item is null))
             {
                 throw new JsonException("Die ToDo-Datei muss eine Liste mit gültigen Einträgen enthalten.");
@@ -117,6 +119,32 @@ public sealed class FileStorage : IFileStorage
         finally
         {
             File.Delete(temporaryPath);
+        }
+    }
+
+    private static void RejectDuplicateTaskFields(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Array) return;
+
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var position = 0;
+        foreach (var item in root.EnumerateArray())
+        {
+            position++;
+            if (item.ValueKind != JsonValueKind.Object) continue;
+
+            names.Clear();
+            foreach (var property in item.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                {
+                    // Ambiguous data is intentionally not treated as corrupt JSON:
+                    // keep the file where it is, rather than picking the last value.
+                    throw new InvalidDataException(
+                        $"Aufgabe an Position {position} enthält doppelte JSON-Felder. " +
+                        "Prüfe die Datei oder eine Sicherung. Die Originaldatei bleibt unverändert.");
+                }
+            }
         }
     }
 
