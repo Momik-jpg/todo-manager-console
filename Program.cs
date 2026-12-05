@@ -168,6 +168,11 @@ static void SearchTodos(ITodoService service)
 {
     Console.Write("Suchbegriff: ");
     var search = Console.ReadLine();
+    if (search is null)
+    {
+        Console.WriteLine("Suche abgebrochen.");
+        return;
+    }
 
     var filteredItems = service.GetAll(search);
 

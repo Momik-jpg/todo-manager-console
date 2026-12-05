@@ -34,9 +34,10 @@ public sealed class TodoService : ITodoService
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
+            var term = NormalizeSearchText(searchTerm.Trim());
             query = query.Where(item =>
-                item.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
-                item.Description.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+                NormalizeSearchText(item.Title).Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                NormalizeSearchText(item.Description).Contains(term, StringComparison.OrdinalIgnoreCase));
         }
 
         return query
@@ -131,6 +132,19 @@ public sealed class TodoService : ITodoService
 
         await _fileStorage.SaveAsync(payload);
         _todoList.ReplaceAll(candidates);
+    }
+
+    private static string NormalizeSearchText(string text)
+    {
+        try
+        {
+            return text.Normalize();
+        }
+        catch (ArgumentException)
+        {
+            // If an in-memory string contains invalid UTF-16, still allow literal search.
+            return text;
+        }
     }
 
     private static string? ValidateTitle(string title)

@@ -77,10 +77,25 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Equal(0, created.ExitCode);
         Assert.Contains("ToDo wurde erstellt", created.Out);
 
-        var search = await RunAsync("2\norbit\n\n7\n", "--storage", StoragePath);
+        var search = await RunAsync("2\n  oRbIt  \n\n7\n", "--storage", StoragePath);
 
         Assert.Equal(0, search.ExitCode);
         Assert.Contains("Orbit-Aufgabe", search.Out);
+    }
+
+    [Fact]
+    public async Task EndOfInputAtSearchDoesNotPrintExistingTasks()
+    {
+        var setup = await RunAsync("3\nSynthetic private task\n\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, setup.ExitCode);
+        var saved = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("2\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Suche abgebrochen.", result.Out);
+        Assert.DoesNotContain("Synthetic private task", result.Out);
+        Assert.Equal(saved, await File.ReadAllBytesAsync(StoragePath));
     }
 
     [Fact]
