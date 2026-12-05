@@ -14,7 +14,13 @@ try
 {
     if (args.Length == 0)
     {
-        var appDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var appDataDirectory = Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+        if (!Path.IsPathFullyQualified(appDataDirectory))
+        {
+            Console.Error.WriteLine("Kein absoluter lokaler Anwendungsordner verfügbar. Gib mit --storage eine JSON-Datei an.");
+            return 2;
+        }
         storagePath = Path.Combine(appDataDirectory, "TodoManagerConsole", "todos.json");
     }
     else if (args is ["--storage", var suppliedPath] && !string.IsNullOrWhiteSpace(suppliedPath))

@@ -170,7 +170,42 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.DoesNotContain("Aufgabe l", saved);
     }
 
-    private static Process Start(params string[] arguments)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FirstStartOnLinuxDoesNotWritePersonalTasksIntoTheWorkingDirectory(bool useCustomDataHome)
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var home = Directory.CreateDirectory(Path.Combine(_directory, "fresh-home")).FullName;
+        var work = Directory.CreateDirectory(Path.Combine(_directory, "checkout")).FullName;
+        var start = CreateStartInfo();
+        start.WorkingDirectory = work;
+        start.Environment["HOME"] = home;
+        var dataHome = useCustomDataHome
+            ? Path.Combine(_directory, "custom-data")
+            : Path.Combine(home, ".local", "share");
+        if (useCustomDataHome)
+        {
+            start.Environment["XDG_DATA_HOME"] = dataHome;
+        }
+        else
+        {
+            start.Environment.Remove("XDG_DATA_HOME");
+        }
+
+        var result = await RunAsync("3\nSynthetischer Test\n\n\n7\n", start);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("ToDo wurde erstellt", result.Out);
+        var expected = Path.Combine(dataHome, "TodoManagerConsole", "todos.json");
+        Assert.Contains("Synthetischer Test", await File.ReadAllTextAsync(expected));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(work));
+    }
+
+    private static Process Start(params string[] arguments) =>
+        Process.Start(CreateStartInfo(arguments)) ?? throw new InvalidOperationException("Could not start the console app.");
+
+    private static ProcessStartInfo CreateStartInfo(params string[] arguments)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
@@ -186,12 +221,15 @@ public sealed class ConsoleEntryPointTests : IDisposable
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
 
-        return Process.Start(start) ?? throw new InvalidOperationException("Could not start the console app.");
+        return start;
     }
 
-    private static async Task<(int ExitCode, string Out, string Error)> RunAsync(string input, params string[] arguments)
+    private static Task<(int ExitCode, string Out, string Error)> RunAsync(string input, params string[] arguments) =>
+        RunAsync(input, CreateStartInfo(arguments));
+
+    private static async Task<(int ExitCode, string Out, string Error)> RunAsync(string input, ProcessStartInfo start)
     {
-        using var process = Start(arguments);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the console app.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         await process.StandardInput.WriteAsync(input);
