@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace TodoManagerConsole.Storage;
@@ -11,6 +13,8 @@ public sealed class FileStorage : IFileStorage
 
     private readonly string _filePath;
     private bool _loadFailed;
+    private bool _revisionKnown;
+    private byte[]? _lastRevision;
 
     public string? LastRecoveryBackupPath { get; private set; }
 
@@ -23,23 +27,25 @@ public sealed class FileStorage : IFileStorage
     {
         LastRecoveryBackupPath = null;
         _loadFailed = true;
-        FileStream source;
+        byte[] bytes;
         try
         {
-            source = File.OpenRead(_filePath);
+            // Hash exactly the bytes used to initialise this session.
+            bytes = await File.ReadAllBytesAsync(_filePath);
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             // Unlike File.Exists, opening the file distinguishes "missing" from
             // other errors such as an unreadable file or a directory at this path.
-            _loadFailed = false;
+            RememberRevision(null);
             return Array.Empty<TodoStorageModel>();
         }
 
+        var revision = SHA256.HashData(bytes);
         try
         {
-            await using var stream = source;
-            var items = await JsonSerializer.DeserializeAsync<List<TodoStorageModel>>(stream, JsonOptions);
+            var bomLength = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+            var items = JsonSerializer.Deserialize<List<TodoStorageModel>>(bytes.AsSpan(bomLength), JsonOptions);
             if (items is null || items.Any(item => item is null))
             {
                 throw new JsonException("Die ToDo-Datei muss eine Liste mit gültigen Einträgen enthalten.");
@@ -55,16 +61,17 @@ public sealed class FileStorage : IFileStorage
                 }
             }
 
-            _loadFailed = false;
+            RememberRevision(revision);
             return items;
         }
         catch (JsonException)
         {
-            // The read stream has been disposed before moving the file (also on Windows).
+            // A different process might have replaced the bad file since we read it.
+            await EnsureUnchangedAsync(revision);
             var backupPath = $"{_filePath}.corrupt-{DateTime.UtcNow:yyyyMMddTHHmmssfffZ}-{Guid.NewGuid():N}.json";
             File.Move(_filePath, backupPath, overwrite: false);
             LastRecoveryBackupPath = backupPath;
-            _loadFailed = false;
+            RememberRevision(null);
             return Array.Empty<TodoStorageModel>();
         }
     }
@@ -97,11 +104,49 @@ public sealed class FileStorage : IFileStorage
                 await stream.FlushAsync();
             }
 
-            File.Move(temporaryPath, _filePath, overwrite: true);
+            var savedRevision = await ReadRevisionAsync(temporaryPath);
+            if (_revisionKnown)
+            {
+                // The application lock is cooperative; an editor can still change the file.
+                await EnsureUnchangedAsync(_lastRevision);
+            }
+
+            File.Move(temporaryPath, _filePath, overwrite: !_revisionKnown || _lastRevision is not null);
+            RememberRevision(savedRevision);
         }
         finally
         {
             File.Delete(temporaryPath);
+        }
+    }
+
+    private void RememberRevision(byte[]? revision)
+    {
+        _lastRevision = revision;
+        _revisionKnown = true;
+        _loadFailed = false;
+    }
+
+    private async Task EnsureUnchangedAsync(byte[]? expected)
+    {
+        var current = await ReadRevisionAsync(_filePath);
+        if (expected is null ? current is not null : current is null || !expected.AsSpan().SequenceEqual(current))
+        {
+            throw new InvalidDataException(
+                "Die Speicherdatei wurde seit dem Laden geändert. Starte den ToDo-Manager neu, bevor du speicherst.");
+        }
+    }
+
+    private static async Task<byte[]?> ReadRevisionAsync(string path)
+    {
+        try
+        {
+            await using var input = File.OpenRead(path);
+            return await SHA256.HashDataAsync(input);
+        }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
         }
     }
 }

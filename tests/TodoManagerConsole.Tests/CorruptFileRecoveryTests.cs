@@ -82,6 +82,32 @@ public sealed class CorruptFileRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task Utf8BomRemainsReadableAndOwnSuccessiveSavesAreAllowed()
+    {
+        await File.WriteAllTextAsync(FilePath, "[]", new System.Text.UTF8Encoding(true));
+        var storage = new FileStorage(FilePath);
+        Assert.Empty(await storage.LoadAsync());
+        Assert.Null(storage.LastRecoveryBackupPath);
+
+        await storage.SaveAsync(Array.Empty<TodoStorageModel>());
+        await storage.SaveAsync(new[] { new TodoStorageModel { Id = Guid.NewGuid(), Title = "Eigenes ToDo" } });
+        Assert.Equal("Eigenes ToDo", Assert.Single(await storage.LoadAsync()).Title);
+    }
+
+    [Fact]
+    public async Task ExternalRemovalAfterLoadDoesNotSilentlyRecreateOldData()
+    {
+        await File.WriteAllTextAsync(FilePath, "[]");
+        var storage = new FileStorage(FilePath);
+        Assert.Empty(await storage.LoadAsync());
+        File.Delete(FilePath);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.False(File.Exists(FilePath));
+        Assert.Empty(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
     public async Task MissingFile_StartsEmpty_WithoutRecoveryWarning()
     {
         var storage = new FileStorage(FilePath);

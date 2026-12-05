@@ -188,6 +188,44 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Equal(saved, await File.ReadAllBytesAsync(StoragePath));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExternalReplacementWhileTheMenuIsOpenStaysUntouched(bool initiallyExists)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        if (initiallyExists) await File.WriteAllTextAsync(StoragePath, "[]");
+
+        using var first = Start("--storage", StoragePath);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            Assert.Contains("ToDo-Manager", await first.StandardOutput.ReadLineAsync(timeout.Token));
+            const string replacement = """[{"Id":"c9ed32a5-7a37-44c7-96b3-bbf541757282","Title":"Extern gespeichert"}]""";
+            await File.WriteAllTextAsync(StoragePath, replacement, timeout.Token);
+            var before = await File.ReadAllBytesAsync(StoragePath, timeout.Token);
+
+            await first.StandardInput.WriteAsync("3\nLokaler Versuch\n\n\n7\n");
+            first.StandardInput.Close();
+            using var output = first.StandardOutput;
+            var remaining = await output.ReadToEndAsync(timeout.Token);
+            await first.WaitForExitAsync(timeout.Token);
+
+            Assert.Contains("seit dem Laden geändert", remaining);
+            Assert.DoesNotContain("ToDo wurde erstellt.", remaining);
+            Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath, timeout.Token));
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.tmp"));
+        }
+        finally
+        {
+            if (!first.HasExited)
+            {
+                first.Kill(entireProcessTree: true);
+                await first.WaitForExitAsync();
+            }
+        }
+    }
+
     [Fact]
     public async Task MissingStoragePathReturnsUsageError()
     {
