@@ -202,6 +202,18 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(work));
     }
 
+    [Fact]
+    public async Task ExistingDirectoryIsRejectedBeforeLaunchingTheMenu()
+    {
+        Directory.CreateDirectory(StoragePath);
+        var result = await RunAsync("", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("Verzeichnis", result.Error);
+        Assert.DoesNotContain("ToDo-Manager", result.Out);
+        Assert.False(File.Exists(StoragePath + ".lock"));
+    }
+
     private static Process Start(params string[] arguments) =>
         Process.Start(CreateStartInfo(arguments)) ?? throw new InvalidOperationException("Could not start the console app.");
 

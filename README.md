@@ -19,7 +19,7 @@ eindeutige Sicherungsdatei neben `todos.json` verschoben. Die Konsole zeigt den
 Sicherungspfad an; danach kann mit einer leeren Liste weitergearbeitet werden.
 Auch `null` und Listen mit `null`-Einträgen werden als beschädigt behandelt.
 
-Gewöhnliche Lese- und Berechtigungsfehler führen weiterhin zum Abbruch.
+Gewöhnliche Lese- und Berechtigungsfehler führen weiterhin zum Abbruch. Wird statt der JSON-Datei ein vorhandenes Verzeichnis angegeben, startet die App nicht mit einer scheinbar leeren Liste.
 Schlägt die Sicherung fehl, bleibt Speichern gesperrt, bis die Datei erfolgreich
 geladen wurde. Sicherungen werden nicht automatisch gelöscht.
 

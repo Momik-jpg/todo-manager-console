@@ -23,15 +23,22 @@ public sealed class FileStorage : IFileStorage
     {
         LastRecoveryBackupPath = null;
         _loadFailed = true;
+        FileStream source;
         try
         {
-            if (!File.Exists(_filePath))
-            {
-                _loadFailed = false;
-                return Array.Empty<TodoStorageModel>();
-            }
+            source = File.OpenRead(_filePath);
+        }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Unlike File.Exists, opening the file distinguishes "missing" from
+            // other errors such as an unreadable file or a directory at this path.
+            _loadFailed = false;
+            return Array.Empty<TodoStorageModel>();
+        }
 
-            await using var stream = File.OpenRead(_filePath);
+        try
+        {
+            await using var stream = source;
             var items = await JsonSerializer.DeserializeAsync<List<TodoStorageModel>>(stream, JsonOptions);
             if (items is null || items.Any(item => item is null))
             {

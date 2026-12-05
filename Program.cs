@@ -50,6 +50,11 @@ try
             ?? throw new IOException("Die Verknüpfung zum Speicherziel konnte nicht aufgelöst werden.");
     }
 
+    if (Directory.Exists(storagePath))
+    {
+        throw new IOException("Der Speicherpfad ist ein Verzeichnis. Gib eine JSON-Datei an.");
+    }
+
     storageLock = StorageSessionLock.Acquire(storagePath);
 }
 catch (IOException ex)

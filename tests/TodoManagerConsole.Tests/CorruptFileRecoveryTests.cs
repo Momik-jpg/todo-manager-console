@@ -76,5 +76,20 @@ public sealed class CorruptFileRecoveryTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory));
     }
 
+    [Fact]
+    public async Task DirectoryAtTheJsonPathIsNotAnEmptyStore()
+    {
+        Directory.CreateDirectory(FilePath);
+        var marker = Path.Combine(FilePath, "keep.txt");
+        await File.WriteAllTextAsync(marker, "Unverändert");
+        var storage = new FileStorage(FilePath);
+
+        var failure = await Record.ExceptionAsync(() => storage.LoadAsync());
+        Assert.True(failure is UnauthorizedAccessException or IOException);
+        Assert.Null(storage.LastRecoveryBackupPath);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Equal("Unverändert", await File.ReadAllTextAsync(marker));
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 }
