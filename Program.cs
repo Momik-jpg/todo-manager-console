@@ -211,7 +211,7 @@ static async Task EditTodoAsync(ITodoService service)
         return;
     }
 
-    Console.Write("Neuer Titel: ");
+    Console.Write("Neuer Titel (Enter behält den aktuellen): ");
     var title = Console.ReadLine();
     if (title is null)
     {
@@ -219,11 +219,34 @@ static async Task EditTodoAsync(ITodoService service)
         return;
     }
 
-    Console.Write("Neue Beschreibung: ");
+    Console.Write("Neue Beschreibung (Enter für Behalten oder Leeren): ");
     var description = Console.ReadLine();
     if (description is null)
     {
         Console.WriteLine("Eingabe abgebrochen. Keine Änderung gespeichert.");
+        return;
+    }
+
+    title = string.IsNullOrWhiteSpace(title) ? selected.Title : title.Trim();
+    description = description.Trim();
+    if (description.Length == 0 && selected.Description.Length > 0)
+    {
+        Console.Write("Aktuelle Beschreibung leeren? [j/N]: ");
+        var answer = Console.ReadLine();
+        if (answer is null)
+        {
+            Console.WriteLine("Eingabe abgebrochen. Keine Änderung gespeichert.");
+            return;
+        }
+        if (!IsYes(answer))
+        {
+            description = selected.Description;
+        }
+    }
+
+    if (title == selected.Title && description == selected.Description)
+    {
+        Console.WriteLine("Keine Änderung gespeichert.");
         return;
     }
 
@@ -268,9 +291,7 @@ static async Task DeleteTodoAsync(ITodoService service)
     }
 
     Console.Write($"«{selected.Title}» wirklich löschen? [j/N]: ");
-    var answer = Console.ReadLine()?.Trim();
-    if (!string.Equals(answer, "j", StringComparison.OrdinalIgnoreCase) &&
-        !string.Equals(answer, "ja", StringComparison.OrdinalIgnoreCase))
+    if (!IsYes(Console.ReadLine()))
     {
         Console.WriteLine("Löschen abgebrochen. Keine Änderung gespeichert.");
         return;
@@ -279,6 +300,10 @@ static async Task DeleteTodoAsync(ITodoService service)
     var result = await service.DeleteAsync(selected.Id);
     Console.WriteLine(result.Message);
 }
+
+static bool IsYes(string? answer) => answer?.Trim() is { } value &&
+    (value.Equals("j", StringComparison.OrdinalIgnoreCase) ||
+     value.Equals("ja", StringComparison.OrdinalIgnoreCase));
 
 static TodoItem? SelectTodo(ITodoService service, string action)
 {

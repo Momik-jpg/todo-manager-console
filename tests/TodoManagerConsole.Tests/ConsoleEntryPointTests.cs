@@ -32,6 +32,44 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Equal(saved, await File.ReadAllBytesAsync(StoragePath));
     }
 
+    [Theory]
+    [InlineData("\nNeue Beschreibung\n\n7\n", "Original", "Neue Beschreibung")]
+    [InlineData("Neuer Titel\n\n\n\n7\n", "Neuer Titel", "Beschreibung bleibt")]
+    [InlineData("\n\n JA \n\n7\n", "Original", "")]
+    public async Task EditChangesOnlyTheFieldsTheUserIntended(string fields, string title, string description)
+    {
+        var setup = await RunAsync("3\nOriginal\nBeschreibung bleibt\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, setup.ExitCode);
+
+        var result = await RunAsync($"4\n1\n{fields}", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("ToDo wurde aktualisiert", result.Out);
+        using var saved = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        var task = saved.RootElement[0];
+        Assert.Equal(title, task.GetProperty("Title").GetString());
+        Assert.Equal(description, task.GetProperty("Description").GetString());
+    }
+
+    [Theory]
+    [InlineData("\n\n\n\n7\n")]
+    [InlineData("Nicht speichern\n\n")]
+    public async Task UnchangedEditOrEofAtClearConfirmationDoesNotWrite(string fields)
+    {
+        var setup = await RunAsync("3\nOriginal\nBeschreibung bleibt\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, setup.ExitCode);
+        var saved = await File.ReadAllBytesAsync(StoragePath);
+        File.SetLastWriteTimeUtc(StoragePath, new DateTime(2020, 1, 2, 3, 4, 6, DateTimeKind.Utc));
+        var lastWrite = File.GetLastWriteTimeUtc(StoragePath);
+
+        var result = await RunAsync($"4\n1\n{fields}", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(saved, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Equal(lastWrite, File.GetLastWriteTimeUtc(StoragePath));
+        Assert.DoesNotContain("ToDo wurde aktualisiert", result.Out);
+    }
+
     [Fact]
     public async Task ExplicitStorageCanBeReopenedAndSearched()
     {
