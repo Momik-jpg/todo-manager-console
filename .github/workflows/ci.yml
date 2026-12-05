@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, fix/recover-corrupt-todo-file-v2]
+    branches: [main, fix/recover-corrupt-todo-file-v2, qa/todo-unicode-input]
   pull_request:
 
 permissions:
