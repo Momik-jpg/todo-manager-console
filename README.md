@@ -47,6 +47,8 @@ dotnet run --project 03-todo-manager-console.csproj -- --demo
 
 Die Demo öffnet drei fiktive Aufgaben, darunter eine erledigte. Suche zum Beispiel nach «Mathe B24» oder probiere den Statuswechsel. Die Demo liest und schreibt keine Dateien. Änderungen gehen beim Beenden verloren.
 
+Ein erfolgreicher CI-Lauf «Portable ToDo demo package» stellt dasselbe Testpaket für Windows und Linux bereit. [Vorschau ohne SDK starten](docs/demo-package.md).
+
 Für eine separate **dauerhafte** Beispieldatei:
 
 ```powershell
