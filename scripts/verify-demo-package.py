@@ -45,8 +45,9 @@ def smoke(folder):
 
     with tempfile.TemporaryDirectory(prefix="todo-ci-") as temp:
         isolated = Path(temp)
-        title = "CI Preview Task"
-        create = f"3\n{title}\nSynthetic example\n\n7\n"
+        title = "CI-Vorschau Zürich 🧭"
+        description = "Synthetische Prüfung · résumé · 雪"
+        create = f"3\n{title}\n{description}\n\n7\n"
         demo = run_app(folder, isolated, "2\nMathe B24\n\n" + create, "--demo")
         if "Mathematik üben" not in demo or "ToDo wurde erstellt." not in demo:
             raise RuntimeError("The demo did not search and create synthetic tasks.")
@@ -54,18 +55,18 @@ def smoke(folder):
         if title in fresh or list(isolated.iterdir()):
             raise RuntimeError("The demo created persistent output.")
 
-        storage = isolated / "synthetic.json"
+        storage = isolated / "Prüfungen früh" / "tâches.json"
         out = run_app(folder, isolated, create, "--storage", str(storage))
         if "ToDo wurde erstellt." not in out:
             raise RuntimeError("The preview failed to save its synthetic task.")
         payload = json.loads(storage.read_text(encoding="utf-8"))
-        if len(payload) != 1 or payload[0]["Title"] != title:
+        if len(payload) != 1 or (payload[0]["Title"], payload[0]["Description"]) != (title, description):
             raise RuntimeError("The preview wrote an unexpected task file.")
         reopened = run_app(folder, isolated, "1\n\n7\n", "--storage", str(storage))
-        if title not in reopened:
-            raise RuntimeError("The synthetic task was not restored after reopening.")
+        if title not in reopened or description not in reopened:
+            raise RuntimeError("The synthetic Unicode task was not restored after reopening.")
 
-    print("Preview digest matches; demo discards edits and explicit storage survives reopening.")
+    print("Preview digest matches; demo discards edits and explicit Unicode storage survives reopening.")
 
 
 def main():
