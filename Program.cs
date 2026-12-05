@@ -32,6 +32,23 @@ catch (ArgumentException ex)
     Console.Error.WriteLine($"Ungültiger Speicherpfad: {ex.Message}");
     return 2;
 }
+FileStream storageLock;
+try
+{
+    storageLock = StorageSessionLock.Acquire(storagePath);
+}
+catch (IOException ex)
+{
+    Console.Error.WriteLine($"Speicherdatei belegt oder nicht verfügbar: {ex.Message}");
+    return 1;
+}
+catch (UnauthorizedAccessException ex)
+{
+    Console.Error.WriteLine($"Kein Zugriff auf die Speicherdatei: {ex.Message}");
+    return 1;
+}
+
+using var heldStorageLock = storageLock;
 var fileStorage = new FileStorage(storagePath);
 ITodoService todoService = new TodoService(new TodoList(), fileStorage);
 

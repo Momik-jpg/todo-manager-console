@@ -54,7 +54,41 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Contains("--storage", result.Error);
     }
 
-    private static async Task<(int ExitCode, string Out, string Error)> RunAsync(string input, params string[] arguments)
+    [Fact]
+    public async Task SecondSessionCannotOpenTheSameFileAndCanTryAgainAfterExit()
+    {
+        using var first = Start("--storage", StoragePath);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        try
+        {
+            var menu = await first.StandardOutput.ReadLineAsync(timeout.Token);
+            Assert.NotNull(menu);
+            Assert.Contains("ToDo-Manager", menu);
+
+            var competing = await RunAsync("", "--storage", StoragePath);
+            Assert.Equal(1, competing.ExitCode);
+            Assert.Contains("Speicherdatei belegt", competing.Error);
+            Assert.False(File.Exists(StoragePath));
+
+            await first.StandardInput.WriteLineAsync("7");
+            first.StandardInput.Close();
+            await first.WaitForExitAsync(timeout.Token);
+
+            var next = await RunAsync("3\nErster Eintrag\n\n\n7\n", "--storage", StoragePath);
+            Assert.Equal(0, next.ExitCode);
+            Assert.Contains("Erster Eintrag", await File.ReadAllTextAsync(StoragePath));
+        }
+        finally
+        {
+            if (!first.HasExited)
+            {
+                first.Kill(entireProcessTree: true);
+                await first.WaitForExitAsync();
+            }
+        }
+    }
+
+    private static Process Start(params string[] arguments)
     {
         var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
@@ -70,7 +104,12 @@ public sealed class ConsoleEntryPointTests : IDisposable
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
 
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the console app.");
+        return Process.Start(start) ?? throw new InvalidOperationException("Could not start the console app.");
+    }
+
+    private static async Task<(int ExitCode, string Out, string Error)> RunAsync(string input, params string[] arguments)
+    {
+        using var process = Start(arguments);
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         await process.StandardInput.WriteAsync(input);
