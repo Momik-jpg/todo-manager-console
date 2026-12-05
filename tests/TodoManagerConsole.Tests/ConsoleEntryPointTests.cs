@@ -73,11 +73,11 @@ public sealed class ConsoleEntryPointTests : IDisposable
     [Fact]
     public async Task ExplicitStorageCanBeReopenedAndSearched()
     {
-        var created = await RunAsync("3\nOrbit-Aufgabe\n\n\n7\n", "--storage", StoragePath);
+        var created = await RunAsync("3\nOrbit-Aufgabe\nPosition Nord\n\n7\n", "--storage", StoragePath);
         Assert.Equal(0, created.ExitCode);
         Assert.Contains("ToDo wurde erstellt", created.Out);
 
-        var search = await RunAsync("2\n  oRbIt  \n\n7\n", "--storage", StoragePath);
+        var search = await RunAsync("2\n  nord   oRbIt  \n\n7\n", "--storage", StoragePath);
 
         Assert.Equal(0, search.ExitCode);
         Assert.Contains("Orbit-Aufgabe", search.Out);

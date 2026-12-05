@@ -34,10 +34,15 @@ public sealed class TodoService : ITodoService
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            var term = NormalizeSearchText(searchTerm.Trim());
+            var terms = NormalizeSearchText(searchTerm)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             query = query.Where(item =>
-                NormalizeSearchText(item.Title).Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                NormalizeSearchText(item.Description).Contains(term, StringComparison.OrdinalIgnoreCase));
+            {
+                var title = NormalizeSearchText(item.Title);
+                var description = NormalizeSearchText(item.Description);
+                return terms.All(term => title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    description.Contains(term, StringComparison.OrdinalIgnoreCase));
+            });
         }
 
         return query
