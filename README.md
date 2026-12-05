@@ -45,6 +45,12 @@ dotnet run --project 03-todo-manager-console.csproj -- --storage ./demo/todos.js
 
 Lege mit `3` eine Beispielaufgabe an, beende die App mit `7` und starte sie mit demselben Pfad erneut. Mit `2` lässt sich die gespeicherte Aufgabe suchen. Ohne `--storage` erstellt die App bei Bedarf den lokalen Anwendungsordner im Benutzerprofil. Kann sie keinen absoluten Anwendungsordner ermitteln, bricht sie ab, statt Aufgaben im aktuellen Ordner abzulegen. Vor dem Löschen zeigt die Konsole nochmals den Titel. Nur `j` oder `ja` bestätigt das Löschen; Enter, Nein oder ein Eingabeabbruch lassen die Datei unverändert. Ein Eingabeabbruch während einer neuen oder bearbeiteten Aufgabe speichert keine unvollständige Änderung; eine bewusst leere Beschreibung ist weiterhin erlaubt. Beim Bearbeiten behält Enter den Titel. Eine bestehende Beschreibung wird nur geleert, wenn du die Rückfrage mit j oder ja bestätigst. Für dieselbe JSON-Datei ist nur eine Sitzung gleichzeitig möglich, damit sie keine Aufgaben einer anderen Sitzung überschreibt. Symbolische Dateiverknüpfungen verwenden dasselbe Ziel und dieselbe Sperre; die Verknüpfung bleibt erhalten. Eine leere `.lock`-Datei bleibt neben der Zieldatei liegen; nach dem Beenden ist die Sperre frei.
 
+### Ältere ToDos unter Linux übernehmen
+
+Wenn die Liste nach dem Wechsel auf diese Version leer erscheint, suche im früheren **Startordner** der App nach `TodoManagerConsole/todos.json`. Eine ältere Version konnte bei einem noch nicht vorhandenen Profilordner dorthin speichern. Diese Version verwendet `$XDG_DATA_HOME/TodoManagerConsole/todos.json`, normalerweise `~/.local/share/TodoManagerConsole/todos.json`.
+
+Beende beide App-Versionen und sichere die alte Datei ausserhalb des Repositories. Mit `--storage` kannst du eine separate Kopie öffnen und den Inhalt prüfen. Kopiere eine geprüfte Sicherung nur ins Benutzerprofil, wenn dort noch **keine** `todos.json` vorhanden ist. Falls beide Dateien existieren, behalte beide. Die App übernimmt oder überschreibt alte Dateien nicht automatisch.
+
 ## Tests
 
 ```powershell

@@ -8,3 +8,7 @@ TestResults/
 
 # Local demo tasks from the README
 /demo/
+
+# Legacy Linux fallback files (local data only)
+/TodoManagerConsole/todos.json
+/TodoManagerConsole/todos.json.*
