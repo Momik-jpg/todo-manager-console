@@ -149,6 +149,30 @@ public sealed class CorruptFileRecoveryTests : IDisposable
         Assert.Equal(StorageLimit, new FileInfo(FilePath).Length);
         Assert.Empty(await storage.LoadAsync());
         Assert.Null(storage.LastRecoveryBackupPath);
+
+        await storage.SaveAsync(Array.Empty<TodoStorageModel>());
+        Assert.Equal("[]", await File.ReadAllTextAsync(FilePath));
+    }
+
+    [Fact]
+    public async Task ExternalOversizedReplacementIsRejectedDuringRevisionCheck()
+    {
+        await File.WriteAllTextAsync(FilePath, "[]");
+        var storage = new FileStorage(FilePath);
+        Assert.Empty(await storage.LoadAsync());
+
+        await using (var replacement = File.Create(FilePath))
+        {
+            replacement.WriteByte((byte)'[');
+            replacement.SetLength(StorageLimit + 1);
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Contains("16 MiB", error.Message);
+        Assert.Equal(StorageLimit + 1L, new FileInfo(FilePath).Length);
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+        await using var remaining = File.OpenRead(FilePath);
+        Assert.Equal((int)'[', remaining.ReadByte());
     }
 
     [Fact]

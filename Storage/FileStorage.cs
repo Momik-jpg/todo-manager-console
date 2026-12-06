@@ -209,8 +209,24 @@ public sealed class FileStorage : IFileStorage
     {
         try
         {
-            await using var input = File.OpenRead(path);
-            return await SHA256.HashDataAsync(input);
+            await using var input = new FileStream(path, FileMode.Open, FileAccess.Read,
+                FileShare.Read, bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            RejectOversizedStore(input.Length);
+
+            // Re-check the same limit if a file grows after opening it. Reading
+            // up to one byte beyond the limit distinguishes exact size from growth.
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[16 * 1024];
+            var total = 0;
+            while (true)
+            {
+                var remaining = Math.Min(buffer.Length, MaxStoreBytes + 1 - total);
+                var count = await input.ReadAsync(buffer.AsMemory(0, remaining));
+                if (count == 0) return hash.GetHashAndReset();
+                total += count;
+                RejectOversizedStore(total);
+                hash.AppendData(buffer.AsSpan(0, count));
+            }
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
