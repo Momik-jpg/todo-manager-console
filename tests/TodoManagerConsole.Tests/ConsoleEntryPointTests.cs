@@ -47,6 +47,27 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Theory]
+    [InlineData("e\u0301", "🚀")]
+    [InlineData("👩‍💻", "e\u0301")]
+    public async Task TitlesCountUserVisibleCharactersAndKeepTheOriginalText(string originalUnit, string editedUnit)
+    {
+        string original = string.Concat(Enumerable.Repeat(originalUnit, 80));
+        string edited = string.Concat(Enumerable.Repeat(editedUnit, 80));
+        var create = await RunAsync($"3\n{original}\n\n\n7\n", "--storage", StoragePath);
+        Assert.Contains("ToDo wurde erstellt.", create.Out);
+
+        var edit = await RunAsync($"4\n1\n{edited}\n\n\n7\n", "--storage", StoragePath);
+        Assert.Contains("ToDo wurde aktualisiert.", edit.Out);
+        using var tasks = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        Assert.Equal(edited, tasks.RootElement.EnumerateArray().Single().GetProperty("Title").GetString());
+
+        byte[] before = await File.ReadAllBytesAsync(StoragePath);
+        var tooLong = await RunAsync($"4\n1\n{edited}{editedUnit}\n\n\n7\n", "--storage", StoragePath);
+        Assert.Contains("Titel darf maximal 80 Zeichen lang sein.", tooLong.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
+    [Theory]
     [InlineData("", "Mathematik üben", "Testlauf exportieren")]
     [InlineData("  B24   Mathe  ", "Mathematik üben", "Projekt-README prüfen")]
     [InlineData("Testlauf", "Keine passenden offenen ToDos gefunden.", "Testlauf exportieren")]

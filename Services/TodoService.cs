@@ -184,7 +184,11 @@ public sealed class TodoService : ITodoService
             return "Titel darf nicht leer sein.";
         }
 
-        if (title.Trim().Length > 80)
+        const int maxTitleCharacters = 80;
+        var trimmed = title.Trim();
+        // A composed accent or emoji can occupy several UTF-16 code units.
+        if (trimmed.Length > maxTitleCharacters &&
+            new StringInfo(trimmed).LengthInTextElements > maxTitleCharacters)
         {
             return "Titel darf maximal 80 Zeichen lang sein.";
         }
