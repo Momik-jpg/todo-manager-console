@@ -532,6 +532,7 @@ public sealed class ConsoleEntryPointTests : IDisposable
         {
             UseShellExecute = false,
             RedirectStandardInput = true,
+            StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = System.Text.Encoding.UTF8,
