@@ -440,6 +440,7 @@ static string DisplayTaskText(string value)
             case '\r': display.Append(@"\r"); break;
             case '\n': display.Append(@"\n"); break;
             case '\t': display.Append(@"\t"); break;
+            case '\\': display.Append(@"\\"); break;
             default:
                 if (NeedsConsoleEscape(character)) display.Append($"\\u{(int)character:X4}");
                 else display.Append(character);
@@ -450,7 +451,7 @@ static string DisplayTaskText(string value)
     return display.ToString();
 }
 
-static bool NeedsConsoleEscape(char character) => char.IsControl(character) || character is '\u2028' or '\u2029';
+static bool NeedsConsoleEscape(char character) => char.IsControl(character) || character is '\\' or '\u2028' or '\u2029';
 
 static void Pause()
 {

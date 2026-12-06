@@ -488,6 +488,30 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task LiteralBackslashAndNewlineHaveDistinctTitlesInTheListAndDeletePrompt()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Prüfung\\nTeil 2","CreatedAt":"2026-12-02T08:00:00Z"},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Prüfung\nTeil 2","CreatedAt":"2026-12-01T08:00:00Z"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("1\n\n6\n1\nNein\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains(@"[Offen   ] Prüfung\\nTeil 2", result.Out);
+        Assert.Contains(@"[Offen   ] Prüfung\nTeil 2", result.Out);
+        Assert.Contains(@"«Prüfung\\nTeil 2» wirklich löschen? [j/N]", result.Out);
+        Assert.Contains("Löschen abgebrochen", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
+    [Fact]
     public async Task ConfirmedDeletionRemovesOnlyTheDisplayedTask()
     {
         var created = await RunAsync("3\nAufgabe behalten\n\n\n3\nAufgabe löschen\n\n\n7\n", "--storage", StoragePath);
