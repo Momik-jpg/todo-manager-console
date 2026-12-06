@@ -230,7 +230,8 @@ static void SearchTodos(ITodoService service, bool openOnly = false)
         return;
     }
 
-    PrintTodoList(filteredItems);
+    var matchingIds = filteredItems.Select(item => item.Id).ToHashSet();
+    PrintTodoList(service.GetAll(), matchingIds);
 }
 
 static async Task CreateTodoAsync(ITodoService service)
@@ -415,11 +416,17 @@ static void PrintTodos(ITodoService service)
     PrintTodoList(allItems);
 }
 
-static void PrintTodoList(IReadOnlyList<TodoItem> items)
+static void PrintTodoList(IReadOnlyList<TodoItem> items, IReadOnlySet<Guid>? matchingIds = null)
 {
     for (var i = 0; i < items.Count; i++)
     {
         var item = items[i];
+        // Search results keep the number used by the full-list actions.
+        if (matchingIds is not null && !matchingIds.Contains(item.Id))
+        {
+            continue;
+        }
+
         var status = item.IsCompleted ? "Erledigt" : "Offen";
         var suffix = string.IsNullOrWhiteSpace(item.Description) ? string.Empty : $" | {DisplayTaskText(item.Description)}";
 

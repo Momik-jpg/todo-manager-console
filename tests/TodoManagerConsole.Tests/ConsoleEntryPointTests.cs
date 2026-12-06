@@ -81,6 +81,33 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.DoesNotContain(excluded, result.Out);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    public async Task SearchNumbersMatchTheNextStatusSelection(int searchOption)
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Andere Aufgabe","CreatedAt":"2026-12-02T08:00:00Z"},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Geometrie","CreatedAt":"2026-12-01T08:00:00Z"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+
+        var result = await RunAsync($"{searchOption}\nGeometrie\n\n5\n2\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        var searchOutput = result.Out.Split("Suchbegriff", 2)[1].Split("Enter drücken zum Fortfahren", 2)[0];
+        Assert.Contains("2. [Offen   ] Geometrie", searchOutput);
+        Assert.DoesNotContain("Andere Aufgabe", searchOutput);
+        using var saved = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        var items = saved.RootElement.EnumerateArray().ToDictionary(item => item.GetProperty("Title").GetString()!);
+        Assert.False(items["Andere Aufgabe"].GetProperty("IsCompleted").GetBoolean());
+        Assert.True(items["Geometrie"].GetProperty("IsCompleted").GetBoolean());
+    }
+
     [Fact]
     public async Task OpenSearchReflectsCompletionWithinTheSameSession()
     {
