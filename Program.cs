@@ -6,7 +6,8 @@ using TodoManagerConsole.Storage;
 // Decode redirected input without changing the user's interactive console code page.
 if (Console.IsInputRedirected)
 {
-    Console.SetIn(new StreamReader(Console.OpenStandardInput(), Encoding.UTF8,
+    var redirectedUtf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+    Console.SetIn(new StreamReader(Console.OpenStandardInput(), redirectedUtf8,
         detectEncodingFromByteOrderMarks: false));
 }
 
@@ -92,6 +93,19 @@ using var heldStorageLock = storageLock;
 return await RunConsoleAsync(new FileStorage(storagePath));
 
 static async Task<int> RunConsoleAsync(IFileStorage storage, bool demo = false)
+{
+    try
+    {
+        return await RunConsoleCoreAsync(storage, demo);
+    }
+    catch (DecoderFallbackException)
+    {
+        Console.Error.WriteLine("Umgeleitete Eingabe enthält ungültiges UTF-8. Speichere die Eingabedatei als UTF-8 und versuche es erneut.");
+        return 2;
+    }
+}
+
+static async Task<int> RunConsoleCoreAsync(IFileStorage storage, bool demo)
 {
     ITodoService todoService = new TodoService(new TodoList(), storage);
 
@@ -179,7 +193,7 @@ static async Task<int> RunConsoleAsync(IFileStorage storage, bool demo = false)
                     break;
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not DecoderFallbackException)
         {
             Console.WriteLine($"Fehler: {ex.Message}");
             Pause();

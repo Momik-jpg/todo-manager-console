@@ -23,7 +23,7 @@ Gewöhnliche Lese- und Berechtigungsfehler führen weiterhin zum Abbruch. Wird s
 Schlägt die Sicherung fehl, bleibt Speichern gesperrt, bis die Datei erfolgreich
 geladen wurde. Sicherungen werden nicht automatisch gelöscht. Steht in einer lesbaren Datei
 eine Aufgabe ohne gültige ID, bricht die App mit der Position des Eintrags ab.
-Die Datei bleibt unverändert; prüfe zuerst eine separate Kopie. Enthält eine gültige Datei Aufgabenfelder einer anderen App-Version, stoppt die App ebenfalls. Sie verschiebt die Datei nicht und überschreibt keine unbekannten Felder. Enthält ein Eintrag dasselbe JSON-Feld mehrfach, stoppt die App ebenfalls, statt einen der Werte still zu verwerfen. Umgeleitete Eingaben, Ausgaben und Fehlermeldungen verwenden UTF-8, auch unter Windows. Speichere Skript-Eingaben daher als UTF-8; die Eingabekodierung der interaktiven Konsole bleibt unverändert.
+Die Datei bleibt unverändert; prüfe zuerst eine separate Kopie. Enthält eine gültige Datei Aufgabenfelder einer anderen App-Version, stoppt die App ebenfalls. Sie verschiebt die Datei nicht und überschreibt keine unbekannten Felder. Enthält ein Eintrag dasselbe JSON-Feld mehrfach, stoppt die App ebenfalls, statt einen der Werte still zu verwerfen. Umgeleitete Eingaben, Ausgaben und Fehlermeldungen verwenden UTF-8, auch unter Windows. Speichere Skript-Eingaben daher als UTF-8 (mit oder ohne BOM). Ungültige Bytes brechen die umgeleitete Eingabe mit Exitcode 2 ab, statt Ersatzzeichen als Aufgabentext zu speichern. Die Eingabekodierung der interaktiven Konsole bleibt unverändert.
 
 ## Projektaufbau
 - `Models/`: Domänenobjekte

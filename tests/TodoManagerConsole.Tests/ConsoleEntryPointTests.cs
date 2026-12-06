@@ -523,6 +523,22 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(file));
     }
 
+    [Fact]
+    public async Task InvalidRedirectedUtf8DoesNotSaveCorruptedTaskText()
+    {
+        var setup = await RunAsync("3\nOriginal\nBehalten\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, setup.ExitCode);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var legacy = CreateStartInfo("--storage", StoragePath);
+        legacy.StandardInputEncoding = System.Text.Encoding.Latin1;
+        var result = await RunAsync("3\nPrüfung\nNicht speichern\n\n7\n", legacy);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Contains("UTF-8", result.Error);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
     private static Process Start(params string[] arguments) =>
         Process.Start(CreateStartInfo(arguments)) ?? throw new InvalidOperationException("Could not start the console app.");
 
