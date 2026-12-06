@@ -35,6 +35,17 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Contains("Prüfung planen | Mühlestraße B24", result.Out);
     }
 
+    [Fact]
+    public async Task DemoSearchAcceptsFrenchAccentsAndPreservesDisplayedNames()
+    {
+        var result = await RunAsync("3\nÉconomie réviser\nGenève B24\n\n2\nB24 geneve economie\n\n7\n", "--demo");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("Économie réviser | Genève B24", result.Out);
+        Assert.DoesNotContain("Keine passenden ToDos gefunden", result.Out);
+    }
+
     [Theory]
     [InlineData("", "Mathematik üben", "Testlauf exportieren")]
     [InlineData("  B24   Mathe  ", "Mathematik üben", "Projekt-README prüfen")]

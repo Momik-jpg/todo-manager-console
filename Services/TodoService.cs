@@ -1,3 +1,4 @@
+using System.Globalization;
 using TodoManagerConsole.Models;
 using TodoManagerConsole.Storage;
 
@@ -56,8 +57,8 @@ public sealed class TodoService : ITodoService
                 var expandedTitle = ExpandGermanSearchLetters(title);
                 var expandedDescription = ExpandGermanSearchLetters(description);
                 return terms.All(term =>
-                    title.Contains(term.Original, StringComparison.OrdinalIgnoreCase) ||
-                    description.Contains(term.Original, StringComparison.OrdinalIgnoreCase) ||
+                    ContainsSearchTerm(title, term.Original) ||
+                    ContainsSearchTerm(description, term.Original) ||
                     expandedTitle.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase) ||
                     expandedDescription.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase));
             });
@@ -150,6 +151,11 @@ public sealed class TodoService : ITodoService
         await _fileStorage.SaveAsync(payload);
         _todoList.ReplaceAll(candidates);
     }
+
+    private static bool ContainsSearchTerm(string text, string term) =>
+        text.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+        CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+            text, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
 
     private static string NormalizeSearchText(string text)
     {
