@@ -3,6 +3,12 @@ namespace TodoManagerConsole.Models;
 public sealed class TodoItem
 {
     public TodoItem(Guid id, string title, string description, bool isCompleted, DateTime? createdAt, DateTime? completedAt)
+        : this(id, title, description, isCompleted, createdAt, completedAt, preserveStoredText: false)
+    {
+    }
+
+    private TodoItem(Guid id, string title, string? description, bool isCompleted, DateTime? createdAt,
+        DateTime? completedAt, bool preserveStoredText)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -10,8 +16,8 @@ public sealed class TodoItem
         }
 
         Id = id == Guid.Empty ? Guid.NewGuid() : id;
-        Title = title.Trim();
-        Description = description?.Trim() ?? string.Empty;
+        Title = preserveStoredText ? title : title.Trim();
+        Description = (preserveStoredText ? description : description?.Trim()) ?? string.Empty;
         IsCompleted = isCompleted;
         // Older files may not record this date. Only Create assigns a new timestamp.
         CreatedAt = createdAt;
@@ -37,8 +43,12 @@ public sealed class TodoItem
             throw new ArgumentException("Title must not be empty.", nameof(title));
         }
 
-        Title = title.Trim();
-        Description = description?.Trim() ?? string.Empty;
+        // The console passes existing values for fields the user kept.
+        if (!string.Equals(title, Title, StringComparison.Ordinal)) Title = title.Trim();
+        if (!string.Equals(description, Description, StringComparison.Ordinal))
+        {
+            Description = description?.Trim() ?? string.Empty;
+        }
     }
 
     public void SetCompleted(bool completed)
@@ -56,6 +66,12 @@ public sealed class TodoItem
             CompletedAt = null;
         }
     }
+
+    internal static TodoItem FromStorage(Guid id, string title, string? description, bool isCompleted,
+        DateTime? createdAt, DateTime? completedAt) =>
+        new(id, title, description, isCompleted, createdAt, completedAt, preserveStoredText: true);
+
+    internal TodoItem Copy() => FromStorage(Id, Title, Description, IsCompleted, CreatedAt, CompletedAt);
 
     public static TodoItem Create(string title, string description)
     {

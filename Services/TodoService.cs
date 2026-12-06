@@ -29,7 +29,7 @@ public sealed class TodoService : ITodoService
         }
 
         var loadedItems = storedItems.Select(item =>
-            new TodoItem(item.Id, item.Title, item.Description, item.IsCompleted, item.CreatedAt, item.CompletedAt)).ToList();
+            TodoItem.FromStorage(item.Id, item.Title, item.Description, item.IsCompleted, item.CreatedAt, item.CompletedAt)).ToList();
 
         if (loadedItems.Select(item => item.Id).Distinct().Count() != loadedItems.Count)
         {
@@ -131,13 +131,7 @@ public sealed class TodoService : ITodoService
 
     private List<TodoItem> CloneItems()
     {
-        return _todoList.Items.Select(item => new TodoItem(
-            item.Id,
-            item.Title,
-            item.Description,
-            item.IsCompleted,
-            item.CreatedAt,
-            item.CompletedAt)).ToList();
+        return _todoList.Items.Select(item => item.Copy()).ToList();
     }
 
     private async Task PersistThenReplaceAsync(IEnumerable<TodoItem> candidateItems)

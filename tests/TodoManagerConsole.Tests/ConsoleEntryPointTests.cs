@@ -238,6 +238,27 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Theory]
+    [InlineData("5\n1\n\n7\n", "  Original  ", "  Erste Zeile\n    Zweite Zeile\n")]
+    [InlineData("4\n1\nNeuer Titel\n\nN\n\n7\n", "Neuer Titel", "  Erste Zeile\n    Zweite Zeile\n")]
+    [InlineData("4\n1\n\nNeue Beschreibung\n\n7\n", "  Original  ", "Neue Beschreibung")]
+    public async Task SavingKeepsFormattingOfUnchangedLegacyText(string actions, string title, string description)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, JsonSerializer.Serialize(new[]
+        {
+            new { Id = Guid.NewGuid(), Title = "  Original  ", Description = "  Erste Zeile\n    Zweite Zeile\n" }
+        }));
+
+        var result = await RunAsync(actions, "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        Assert.Equal(title, saved.RootElement[0].GetProperty("Title").GetString());
+        Assert.Equal(description, saved.RootElement[0].GetProperty("Description").GetString());
+    }
+
+    [Theory]
     [InlineData("\n\n\n\n7\n")]
     [InlineData("Nicht speichern\n\n")]
     public async Task UnchangedEditOrEofAtClearConfirmationDoesNotWrite(string fields)
