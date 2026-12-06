@@ -329,7 +329,7 @@ static async Task DeleteTodoAsync(ITodoService service)
         return;
     }
 
-    Console.Write($"«{selected.Title}» wirklich löschen? [j/N]: ");
+    Console.Write($"«{DisplayTaskText(selected.Title)}» wirklich löschen? [j/N]: ");
     if (!IsYes(Console.ReadLine()))
     {
         Console.WriteLine("Löschen abgebrochen. Keine Änderung gespeichert.");
@@ -407,11 +407,36 @@ static void PrintTodoList(IReadOnlyList<TodoItem> items)
     {
         var item = items[i];
         var status = item.IsCompleted ? "Erledigt" : "Offen";
-        var suffix = string.IsNullOrWhiteSpace(item.Description) ? string.Empty : $" | {item.Description}";
+        var suffix = string.IsNullOrWhiteSpace(item.Description) ? string.Empty : $" | {DisplayTaskText(item.Description)}";
 
-        Console.WriteLine($"{i + 1}. [{status,-8}] {item.Title}{suffix}");
+        Console.WriteLine($"{i + 1}. [{status,-8}] {DisplayTaskText(item.Title)}{suffix}");
     }
 }
+
+// Render one logical task per row; leave the stored title and description untouched.
+static string DisplayTaskText(string value)
+{
+    if (!value.Any(NeedsConsoleEscape)) return value;
+
+    var display = new StringBuilder(value.Length);
+    foreach (var character in value)
+    {
+        switch (character)
+        {
+            case '\r': display.Append(@"\r"); break;
+            case '\n': display.Append(@"\n"); break;
+            case '\t': display.Append(@"\t"); break;
+            default:
+                if (NeedsConsoleEscape(character)) display.Append($"\\u{(int)character:X4}");
+                else display.Append(character);
+                break;
+        }
+    }
+
+    return display.ToString();
+}
+
+static bool NeedsConsoleEscape(char character) => char.IsControl(character) || character is '\u2028' or '\u2029';
 
 static void Pause()
 {

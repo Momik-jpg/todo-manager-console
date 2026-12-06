@@ -403,6 +403,26 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task MultilineStoredFieldsStayOnOneDisplayRowAndDoNotChangeStoredText()
+    {
+        const string fixture = """
+            [{"Id":"809dcbfd-85db-498e-96a6-8c1a31885797","Title":"Prüfung\nTeil 2","Description":"Seite 4\r\nBeispiele\tRückfragen"}]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("1\n\n6\n1\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains(@"Prüfung\nTeil 2 | Seite 4\r\nBeispiele\tRückfragen", result.Out);
+        Assert.Contains(@"«Prüfung\nTeil 2» wirklich löschen? [j/N]", result.Out);
+        Assert.DoesNotContain("Prüfung\nTeil 2", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
+    [Fact]
     public async Task ConfirmedDeletionRemovesOnlyTheDisplayedTask()
     {
         var created = await RunAsync("3\nAufgabe behalten\n\n\n3\nAufgabe löschen\n\n\n7\n", "--storage", StoragePath);
