@@ -86,15 +86,21 @@ public sealed class TodoService : ITodoService
 
     public async Task<(bool Success, string Message)> UpdateAsync(Guid id, string title, string description)
     {
-        var validationError = ValidateTitle(title);
-        if (validationError is not null)
-        {
-            return (false, validationError);
-        }
-
-        if (_todoList.FindById(id) is null)
+        var existing = _todoList.FindById(id);
+        if (existing is null)
         {
             return (false, "ToDo nicht gefunden.");
+        }
+
+        // Older files can contain longer titles. Only apply the current length
+        // limit to a changed title, not to an unrelated description update.
+        if (!string.Equals(title, existing.Title, StringComparison.Ordinal))
+        {
+            var validationError = ValidateTitle(title);
+            if (validationError is not null)
+            {
+                return (false, validationError);
+            }
         }
 
         var updatedItems = CloneItems();

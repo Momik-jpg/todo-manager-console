@@ -290,6 +290,42 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Equal(description, saved.RootElement[0].GetProperty("Description").GetString());
     }
 
+    [Fact]
+    public async Task ExistingLongTitleDoesNotPreventEditingOnlyTheDescription()
+    {
+        const string replacementDescription = "Prüfung auf Dienstag verschoben";
+        var storedTitle = $"  {new string('Ä', 97)}  ";
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, JsonSerializer.Serialize(new[]
+        {
+            new { Id = Guid.NewGuid(), Title = storedTitle, Description = "Entwurf" }
+        }));
+
+        var result = await RunAsync($"4\n1\n\n{replacementDescription}\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("ToDo wurde aktualisiert", result.Out);
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        var task = saved.RootElement[0];
+        Assert.Equal(storedTitle, task.GetProperty("Title").GetString());
+        Assert.Equal(replacementDescription, task.GetProperty("Description").GetString());
+    }
+
+    [Fact]
+    public async Task NewOverlongTitleStillRejectsTheWholeEdit()
+    {
+        var setup = await RunAsync("3\nOriginal\nEntwurf\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, setup.ExitCode);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+        var tooLong = new string('A', 81);
+        var result = await RunAsync($"4\n1\n{tooLong}\nNicht speichern\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("Titel darf maximal 80 Zeichen lang sein", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
     [Theory]
     [InlineData("\n\n\n\n7\n")]
     [InlineData("Nicht speichern\n\n")]
