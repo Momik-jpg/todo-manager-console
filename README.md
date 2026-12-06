@@ -19,6 +19,8 @@ eindeutige Sicherungsdatei neben `todos.json` verschoben. Die Konsole zeigt den
 Sicherungspfad an; danach kann mit einer leeren Liste weitergearbeitet werden.
 Auch `null` und Listen mit `null`-Einträgen werden als beschädigt behandelt. Gültiges JSON in einem nicht unterstützten Format, etwa ein versionsmarkierter Export oder ein Feld mit einem unerwarteten Werttyp, bleibt am ursprünglichen Pfad. Die App bricht ab und speichert nichts.
 
+Die JSON-Datei muss UTF-8 verwenden (mit oder ohne BOM). Erkennt die App eine UTF-16- oder UTF-32-Datei am Byte Order Mark, verschiebt sie das Original nicht. Speichere zuerst eine separate Kopie als UTF-8 und öffne diese mit `--storage`.
+
 Die Speicherdatei darf höchstens 16 MiB gross sein. Grössere Dateien werden weder geladen noch als beschädigt verschoben. Würde ein Speichervorgang die Grenze überschreiten, bleibt die bisherige Datei unverändert.
 
 Gewöhnliche Lese- und Berechtigungsfehler führen weiterhin zum Abbruch. Wird statt der JSON-Datei ein vorhandenes Verzeichnis angegeben, startet die App nicht mit einer scheinbar leeren Liste.

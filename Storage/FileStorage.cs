@@ -59,6 +59,13 @@ public sealed class FileStorage : IFileStorage
             return Array.Empty<TodoStorageModel>();
         }
 
+        if (HasUnsupportedUnicodePreamble(bytes))
+        {
+            throw new InvalidDataException(
+                "Die Speicherdatei muss UTF-8-kodiert sein. Speichere zuerst eine Kopie als UTF-8. " +
+                "Die Originaldatei bleibt unverändert.");
+        }
+
         var revision = SHA256.HashData(bytes);
         try
         {
@@ -156,6 +163,11 @@ public sealed class FileStorage : IFileStorage
             File.Delete(temporaryPath);
         }
     }
+
+    // UTF-16 LE also matches the beginning of a UTF-32 LE BOM.
+    // Recognized non-UTF-8 encodings are not evidence of corrupt JSON.
+    private static bool HasUnsupportedUnicodePreamble(ReadOnlySpan<byte> bytes) =>
+        bytes is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..] or [0x00, 0x00, 0xFE, 0xFF, ..];
 
     private static void RejectOversizedStore(long bytes)
     {

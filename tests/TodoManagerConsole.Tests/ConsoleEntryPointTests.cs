@@ -215,6 +215,35 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Contains("3. [Offen   ] Alt ohne Datum", reopened.Out);
     }
 
+    [Theory]
+    [InlineData(1200)] // UTF-16 LE
+    [InlineData(1201)] // UTF-16 BE
+    [InlineData(12000)] // UTF-32 LE
+    [InlineData(12001)] // UTF-32 BE
+    public async Task UnsupportedUnicodeStoreIsNotMovedAsCorrupt(int codePage)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        const string json = """[{"Id":"8b3e574c-e973-48a4-9ba5-79bbdad0034d","Title":"Übung"}]""";
+        System.Text.Encoding encoding = codePage switch
+        {
+            1200 => new System.Text.UnicodeEncoding(bigEndian: false, byteOrderMark: true),
+            1201 => new System.Text.UnicodeEncoding(bigEndian: true, byteOrderMark: true),
+            12000 => new System.Text.UTF32Encoding(bigEndian: false, byteOrderMark: true),
+            12001 => new System.Text.UTF32Encoding(bigEndian: true, byteOrderMark: true),
+            _ => throw new ArgumentOutOfRangeException(nameof(codePage))
+        };
+        await File.WriteAllTextAsync(StoragePath, json, encoding);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("UTF-8", result.Error);
+        Assert.DoesNotContain("Auswahl:", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
     [Fact]
     public async Task UnsupportedVersionedStoreStopsBeforeTheMenuAndRemainsInPlace()
     {
