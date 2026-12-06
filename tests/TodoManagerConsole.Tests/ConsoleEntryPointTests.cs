@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Xunit;
 
 namespace TodoManagerConsole.Tests;
@@ -120,6 +121,39 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Contains("ohne gültige ID", result.Error);
         Assert.Equal(original, await File.ReadAllBytesAsync(StoragePath));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
+    [Fact]
+    public async Task OlderTaskWithoutCreationDateStaysUndatedAfterASaveAndRestart()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, """
+            [
+              {"Id":"8b3e574c-e973-48a4-9ba5-79bbdad0034d","Title":"Alt ohne Datum"},
+              {"Id":"13c13f39-ec73-4684-a337-815ccaaeb052","Title":"Bekanntes Datum","CreatedAt":"2025-06-15T12:00:00Z"}
+            ]
+            """);
+
+        var listing = await RunAsync("1\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, listing.ExitCode);
+        Assert.Contains("1. [Offen   ] Bekanntes Datum", listing.Out);
+        Assert.Contains("2. [Offen   ] Alt ohne Datum", listing.Out);
+
+        var save = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, save.ExitCode);
+        Assert.Contains("ToDo wurde erstellt.", save.Out);
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        var tasks = document.RootElement.EnumerateArray()
+            .ToDictionary(item => item.GetProperty("Title").GetString()!);
+        Assert.False(tasks["Alt ohne Datum"].TryGetProperty("CreatedAt", out _));
+        Assert.Equal("2025-06-15T12:00:00Z", tasks["Bekanntes Datum"].GetProperty("CreatedAt").GetString());
+        Assert.NotEqual(default, tasks["Neue Aufgabe"].GetProperty("CreatedAt").GetDateTime());
+
+        var reopened = await RunAsync("1\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, reopened.ExitCode);
+        Assert.Contains("1. [Offen   ] Neue Aufgabe", reopened.Out);
+        Assert.Contains("2. [Offen   ] Bekanntes Datum", reopened.Out);
+        Assert.Contains("3. [Offen   ] Alt ohne Datum", reopened.Out);
     }
 
     [Fact]

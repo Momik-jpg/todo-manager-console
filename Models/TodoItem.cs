@@ -2,7 +2,7 @@ namespace TodoManagerConsole.Models;
 
 public sealed class TodoItem
 {
-    public TodoItem(Guid id, string title, string description, bool isCompleted, DateTime createdAt, DateTime? completedAt)
+    public TodoItem(Guid id, string title, string description, bool isCompleted, DateTime? createdAt, DateTime? completedAt)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -13,7 +13,8 @@ public sealed class TodoItem
         Title = title.Trim();
         Description = description?.Trim() ?? string.Empty;
         IsCompleted = isCompleted;
-        CreatedAt = createdAt == default ? DateTime.UtcNow : createdAt;
+        // Older files may not record this date. Only Create assigns a new timestamp.
+        CreatedAt = createdAt;
         CompletedAt = completedAt;
     }
 
@@ -25,7 +26,7 @@ public sealed class TodoItem
 
     public bool IsCompleted { get; private set; }
 
-    public DateTime CreatedAt { get; }
+    public DateTime? CreatedAt { get; }
 
     public DateTime? CompletedAt { get; private set; }
 

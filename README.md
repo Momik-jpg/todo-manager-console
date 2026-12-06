@@ -67,6 +67,8 @@ Wenn die Liste nach dem Wechsel auf diese Version leer erscheint, suche im früh
 
 Beende beide App-Versionen und sichere die alte Datei ausserhalb des Repositories. Mit `--storage` kannst du eine separate Kopie öffnen und den Inhalt prüfen. Kopiere eine geprüfte Sicherung nur ins Benutzerprofil, wenn dort noch **keine** `todos.json` vorhanden ist. Falls beide Dateien existieren, behalte beide. Die App übernimmt oder überschreibt alte Dateien nicht automatisch.
 
+Alte Aufgaben ohne Erstellungsdatum bleiben auch beim Speichern und Neustart undatiert. In der jeweiligen Statusgruppe stehen sie hinter Aufgaben mit bekanntem Datum.
+
 ## Tests
 
 ```powershell
