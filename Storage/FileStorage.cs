@@ -6,6 +6,10 @@ namespace TodoManagerConsole.Storage;
 
 public sealed class FileStorage : IFileStorage
 {
+    private const int MaxStoreBytes = 16 * 1024 * 1024;
+    private const string OversizedStoreMessage =
+        "Die Speicherdatei darf höchstens 16 MiB gross sein. Die Originaldatei bleibt unverändert.";
+
     private const string UnsupportedFormatMessage =
         "Die Datei verwendet ein nicht unterstütztes Speicherformat. " +
         "Die Originaldatei bleibt unverändert.";
@@ -35,7 +39,17 @@ public sealed class FileStorage : IFileStorage
         try
         {
             // Hash exactly the bytes used to initialise this session.
-            bytes = await File.ReadAllBytesAsync(_filePath);
+            await using var input = new FileStream(_filePath, FileMode.Open, FileAccess.Read,
+                FileShare.Read, bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var length = input.Length;
+            RejectOversizedStore(length);
+            bytes = new byte[(int)length];
+            await input.ReadExactlyAsync(bytes);
+            // Do not parse a truncated snapshot if another writer grew the file.
+            if (input.ReadByte() != -1)
+            {
+                throw new IOException("Die Speicherdatei wurde während des Ladens geändert. Starte den ToDo-Manager neu.");
+            }
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -124,6 +138,7 @@ public sealed class FileStorage : IFileStorage
             {
                 await JsonSerializer.SerializeAsync(stream, items, JsonOptions);
                 await stream.FlushAsync();
+                RejectOversizedStore(stream.Length);
             }
 
             var savedRevision = await ReadRevisionAsync(temporaryPath);
@@ -140,6 +155,11 @@ public sealed class FileStorage : IFileStorage
         {
             File.Delete(temporaryPath);
         }
+    }
+
+    private static void RejectOversizedStore(long bytes)
+    {
+        if (bytes > MaxStoreBytes) throw new InvalidDataException(OversizedStoreMessage);
     }
 
     private static void RejectDuplicateTaskFields(JsonElement root)

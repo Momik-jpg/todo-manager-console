@@ -118,6 +118,63 @@ public sealed class CorruptFileRecoveryTests : IDisposable
         Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
     }
 
+    private const int StorageLimit = 16 * 1024 * 1024;
+
+    [Fact]
+    public async Task OversizedStoreStaysInPlaceAndDoesNotAllowSaving()
+    {
+        // Invalid JSON at the beginning must not trigger recovery of an oversized file.
+        await using (var stream = File.Create(FilePath))
+        {
+            stream.WriteByte((byte)'!');
+            stream.SetLength(StorageLimit + 1);
+        }
+        var before = await File.ReadAllBytesAsync(FilePath);
+        var storage = new FileStorage(FilePath);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => storage.LoadAsync());
+        Assert.Contains("16 MiB", error.Message);
+        Assert.Null(storage.LastRecoveryBackupPath);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+        Assert.Equal(before, await File.ReadAllBytesAsync(FilePath));
+    }
+
+    [Fact]
+    public async Task StoreAtByteLimitCanBeOpened()
+    {
+        await File.WriteAllTextAsync(FilePath, "[]" + new string(' ', StorageLimit - 2));
+        var storage = new FileStorage(FilePath);
+
+        Assert.Equal(StorageLimit, new FileInfo(FilePath).Length);
+        Assert.Empty(await storage.LoadAsync());
+        Assert.Null(storage.LastRecoveryBackupPath);
+    }
+
+    [Fact]
+    public async Task OversizedSaveKeepsOriginalAndAllowsALaterSmallSave()
+    {
+        const string original = "[]";
+        await File.WriteAllTextAsync(FilePath, original);
+        var storage = new FileStorage(FilePath);
+        Assert.Empty(await storage.LoadAsync());
+        var oversized = new TodoStorageModel
+        {
+            Id = Guid.NewGuid(),
+            Title = "Long description",
+            Description = new string('a', StorageLimit)
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => storage.SaveAsync(new[] { oversized }));
+        Assert.Contains("16 MiB", error.Message);
+        Assert.Equal(original, await File.ReadAllTextAsync(FilePath));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+
+        oversized.Description = "Short description";
+        await storage.SaveAsync(new[] { oversized });
+        Assert.Equal("Short description", Assert.Single(await storage.LoadAsync()).Description);
+    }
+
     [Fact]
     public async Task Utf8BomRemainsReadableAndOwnSuccessiveSavesAreAllowed()
     {
