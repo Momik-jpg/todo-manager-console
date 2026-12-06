@@ -46,13 +46,20 @@ public sealed class TodoService : ITodoService
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var terms = NormalizeSearchText(searchTerm)
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Select(term => (Original: term, Expanded: ExpandGermanSearchLetters(term)))
+                .ToArray();
             query = query.Where(item =>
             {
                 var title = NormalizeSearchText(item.Title);
                 var description = NormalizeSearchText(item.Description);
-                return terms.All(term => title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                    description.Contains(term, StringComparison.OrdinalIgnoreCase));
+                var expandedTitle = ExpandGermanSearchLetters(title);
+                var expandedDescription = ExpandGermanSearchLetters(description);
+                return terms.All(term =>
+                    title.Contains(term.Original, StringComparison.OrdinalIgnoreCase) ||
+                    description.Contains(term.Original, StringComparison.OrdinalIgnoreCase) ||
+                    expandedTitle.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase) ||
+                    expandedDescription.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase));
             });
         }
 
@@ -162,6 +169,13 @@ public sealed class TodoService : ITodoService
             return text;
         }
     }
+
+    // Expand real umlauts; do not contract ordinary letter pairs such as the "au" in Bauer.
+    private static string ExpandGermanSearchLetters(string text) => text
+        .Replace("ä", "ae").Replace("Ä", "Ae")
+        .Replace("ö", "oe").Replace("Ö", "Oe")
+        .Replace("ü", "ue").Replace("Ü", "Ue")
+        .Replace("ß", "ss").Replace("ẞ", "SS");
 
     private static string? ValidateTitle(string title)
     {

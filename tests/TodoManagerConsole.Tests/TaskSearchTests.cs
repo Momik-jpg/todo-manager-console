@@ -33,6 +33,22 @@ public sealed class TaskSearchTests
         Assert.Empty(service.GetAll("B24 Mathematik Projekt"));
     }
 
+    [Fact]
+    public void GermanKeyboardAlternativesFindUmlautsWithoutCollapsingOrdinaryLetters()
+    {
+        var items = new TodoList();
+        var fixture = TodoItem.Create("Pru\u0308fung", "Mühlestraße B24");
+        var ordinary = TodoItem.Create("Baecker", "Bauernhof");
+        items.ReplaceAll([fixture, ordinary]);
+        var service = new TodoService(items, new NoIoStorage());
+
+        Assert.Same(fixture, Assert.Single(service.GetAll("B24 PRUEFUNG Muehlestrasse")));
+        Assert.Same(ordinary, Assert.Single(service.GetAll("Bäcker")));
+        Assert.Empty(service.GetAll("Baur"));
+        Assert.Equal("Pru\u0308fung", fixture.Title);
+        Assert.Equal("Mühlestraße B24", fixture.Description);
+    }
+
     private sealed class NoIoStorage : IFileStorage
     {
         public Task<IReadOnlyList<TodoStorageModel>> LoadAsync() => throw new InvalidOperationException();
