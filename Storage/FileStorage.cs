@@ -10,6 +10,10 @@ public sealed class FileStorage : IFileStorage
     private const string OversizedStoreMessage =
         "Die Speicherdatei darf höchstens 16 MiB gross sein. Die Originaldatei bleibt unverändert.";
 
+    private const string UnsupportedEncodingMessage =
+        "Die Speicherdatei muss UTF-8-kodiert sein. Speichere zuerst eine Kopie als UTF-8. " +
+        "Die Originaldatei bleibt unverändert.";
+
     private const string UnsupportedFormatMessage =
         "Die Datei verwendet ein nicht unterstütztes Speicherformat. " +
         "Die Originaldatei bleibt unverändert.";
@@ -61,9 +65,7 @@ public sealed class FileStorage : IFileStorage
 
         if (HasUnsupportedUnicodePreamble(bytes))
         {
-            throw new InvalidDataException(
-                "Die Speicherdatei muss UTF-8-kodiert sein. Speichere zuerst eine Kopie als UTF-8. " +
-                "Die Originaldatei bleibt unverändert.");
+            throw new InvalidDataException(UnsupportedEncodingMessage);
         }
 
         var revision = SHA256.HashData(bytes);
@@ -118,6 +120,11 @@ public sealed class FileStorage : IFileStorage
         }
         catch (JsonException)
         {
+            if (IsValidJsonInBomlessUnicode(bytes))
+            {
+                throw new InvalidDataException(UnsupportedEncodingMessage);
+            }
+
             // A different process might have replaced the bad file since we read it.
             await EnsureUnchangedAsync(revision);
             var backupPath = $"{_filePath}.corrupt-{DateTime.UtcNow:yyyyMMddTHHmmssfffZ}-{Guid.NewGuid():N}.json";
@@ -177,6 +184,39 @@ public sealed class FileStorage : IFileStorage
     // Recognized non-UTF-8 encodings are not evidence of corrupt JSON.
     private static bool HasUnsupportedUnicodePreamble(ReadOnlySpan<byte> bytes) =>
         bytes is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..] or [0x00, 0x00, 0xFE, 0xFF, ..];
+
+    private static bool IsValidJsonInBomlessUnicode(ReadOnlySpan<byte> bytes)
+    {
+        // Try an alternative only if the initial JSON token (or leading space)
+        // has the byte layout of an ASCII UTF-16/32 code unit. A zero byte by
+        // itself is not proof of a particular encoding.
+        Encoding? candidate = bytes switch
+        {
+            [var first, 0, 0, 0, ..] when IsJsonStart(first) => new UTF32Encoding(false, false, true),
+            [0, 0, 0, var first, ..] when IsJsonStart(first) => new UTF32Encoding(true, false, true),
+            [var first, 0, ..] when IsJsonStart(first) => new UnicodeEncoding(false, false, true),
+            [0, var first, ..] when IsJsonStart(first) => new UnicodeEncoding(true, false, true),
+            _ => null
+        };
+        if (candidate is null) return false;
+
+        try
+        {
+            // Require a complete, strictly decoded JSON document before refusing
+            // recovery. Never migrate a draft or copy decoded data in place.
+            using var document = JsonDocument.Parse(candidate.GetString(bytes));
+            return true;
+        }
+        catch (Exception error) when (error is DecoderFallbackException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsJsonStart(byte value) => value is
+        (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n' or
+        (byte)'[' or (byte)'{' or (byte)'"' or (byte)'t' or (byte)'f' or (byte)'n' or
+        (byte)'-' or >= (byte)'0' and <= (byte)'9';
 
     private static void RejectOversizedStore(long bytes)
     {

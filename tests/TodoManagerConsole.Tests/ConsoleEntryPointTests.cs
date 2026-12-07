@@ -286,20 +286,24 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1200)] // UTF-16 LE
-    [InlineData(1201)] // UTF-16 BE
-    [InlineData(12000)] // UTF-32 LE
-    [InlineData(12001)] // UTF-32 BE
-    public async Task UnsupportedUnicodeStoreIsNotMovedAsCorrupt(int codePage)
+    [InlineData(1200, true)] // UTF-16 LE
+    [InlineData(1201, true)] // UTF-16 BE
+    [InlineData(12000, true)] // UTF-32 LE
+    [InlineData(12001, true)] // UTF-32 BE
+    [InlineData(1200, false)]
+    [InlineData(1201, false)]
+    [InlineData(12000, false)]
+    [InlineData(12001, false)]
+    public async Task UnsupportedUnicodeStoreIsNotMovedAsCorrupt(int codePage, bool includeBom)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
-        const string json = """[{"Id":"8b3e574c-e973-48a4-9ba5-79bbdad0034d","Title":"Übung"}]""";
+        const string json = " \t\r\n" + """[{"Id":"8b3e574c-e973-48a4-9ba5-79bbdad0034d","Title":"Übung 🌍"}]""";
         System.Text.Encoding encoding = codePage switch
         {
-            1200 => new System.Text.UnicodeEncoding(bigEndian: false, byteOrderMark: true),
-            1201 => new System.Text.UnicodeEncoding(bigEndian: true, byteOrderMark: true),
-            12000 => new System.Text.UTF32Encoding(bigEndian: false, byteOrderMark: true),
-            12001 => new System.Text.UTF32Encoding(bigEndian: true, byteOrderMark: true),
+            1200 => new System.Text.UnicodeEncoding(bigEndian: false, byteOrderMark: includeBom),
+            1201 => new System.Text.UnicodeEncoding(bigEndian: true, byteOrderMark: includeBom),
+            12000 => new System.Text.UTF32Encoding(bigEndian: false, byteOrderMark: includeBom),
+            12001 => new System.Text.UTF32Encoding(bigEndian: true, byteOrderMark: includeBom),
             _ => throw new ArgumentOutOfRangeException(nameof(codePage))
         };
         await File.WriteAllTextAsync(StoragePath, json, encoding);
