@@ -7,6 +7,11 @@ on:
       - .github/workflows/demo-package.yml
       - scripts/verify-demo-package.py
       - docs/demo-package.md
+      - '*.cs'
+      - '*.csproj'
+      - 'Models/**'
+      - 'Services/**'
+      - 'Storage/**'
   workflow_dispatch:
 
 permissions:

@@ -56,6 +56,10 @@ def smoke(folder):
             raise RuntimeError("The demo created persistent output.")
 
         storage = isolated / "Prüfungen früh" / "tâches.json"
+        location = run_app(folder, isolated, "", "--storage", str(storage), "--show-storage").strip()
+        if not location or Path(location).resolve() != storage.resolve() or list(isolated.iterdir()):
+            raise RuntimeError("Showing the Unicode storage path must not create any files or folders.")
+
         out = run_app(folder, isolated, create, "--storage", str(storage))
         if "ToDo wurde erstellt." not in out:
             raise RuntimeError("The preview failed to save its synthetic task.")
@@ -66,7 +70,7 @@ def smoke(folder):
         if title not in reopened or description not in reopened:
             raise RuntimeError("The synthetic Unicode task was not restored after reopening.")
 
-    print("Preview digest matches; demo discards edits and explicit Unicode storage survives reopening.")
+    print("Preview digest matches; demo discards edits, path lookup writes nothing, and Unicode storage survives reopening.")
 
 
 def main():

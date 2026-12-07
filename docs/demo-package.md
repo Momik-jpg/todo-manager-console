@@ -16,4 +16,4 @@ Zum gezielten Testen einer eigenen Testdatei:
 dotnet TodoManagerConsole.dll --storage ./synthetic.json
 ```
 
-Die CI prüft genau dieses Paket auf Windows und Linux. `SHA256SUMS.txt` enthält die einzelnen Dateiprüfsummen.
+Bei Änderungen am App-Code, Projekt oder Paket erstellt die CI die Vorschau neu und prüft dasselbe Paket auf Windows und Linux. Sie testet die flüchtige Demo und das Speichern in einer separaten Datei mit Unicode-Pfad. Die Pfadanzeige mit `--show-storage` darf dabei noch keine Dateien oder Ordner anlegen. `SHA256SUMS.txt` enthält die einzelnen Dateiprüfsummen.
