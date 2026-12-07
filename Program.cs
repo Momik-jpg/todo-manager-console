@@ -458,7 +458,13 @@ static string DisplayTaskText(string value)
     return display.ToString();
 }
 
-static bool NeedsConsoleEscape(char character) => char.IsControl(character) || character is '\\' or '\u2028' or '\u2029';
+static bool NeedsConsoleEscape(char character) =>
+    char.IsControl(character) ||
+    character is '\\' or '\u2028' or '\u2029' ||
+    // Escape explicit directional formatting, not Hebrew/Arabic text or emoji joiners.
+    character is '\u061C' or '\u200E' or '\u200F' or
+        >= '\u202A' and <= '\u202E' or
+        >= '\u2066' and <= '\u2069';
 
 static void Pause()
 {

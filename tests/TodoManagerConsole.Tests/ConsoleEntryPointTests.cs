@@ -636,6 +636,34 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task DirectionalFormattingIsVisibleWithoutChangingTasksOrOrdinaryUnicode()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Prüfung \u202ETeil 2\u202C",
+               "Description":"العربية \u2067עברית\u2069 👩‍💻 \u061C\u200E\u200F"},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Prüfung \\u202ETeil 2\\u202C"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("1\n\n2\nTeil 2\n\n6\n1\nn\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains(@"[Offen   ] Prüfung \u202ETeil 2\u202C", result.Out);
+        Assert.Contains(@"[Offen   ] Prüfung \\u202ETeil 2\\u202C", result.Out);
+        Assert.Contains(@"«Prüfung \u202ETeil 2\u202C» wirklich löschen? [j/N]", result.Out);
+        Assert.Contains(@"العربية \u2067עברית\u2069 👩‍💻 \u061C\u200E\u200F", result.Out);
+        Assert.DoesNotContain("\u202E", result.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("\u2067", result.Out, StringComparison.Ordinal);
+        Assert.Contains("Löschen abgebrochen", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
+    [Fact]
     public async Task ConfirmedDeletionRemovesOnlyTheDisplayedTask()
     {
         var created = await RunAsync("3\nAufgabe behalten\n\n\n3\nAufgabe löschen\n\n\n7\n", "--storage", StoragePath);
