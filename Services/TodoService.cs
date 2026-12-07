@@ -1,3 +1,4 @@
+using System.Globalization;
 using TodoManagerConsole.Models;
 using TodoManagerConsole.Storage;
 
@@ -17,13 +18,35 @@ public sealed class TodoService : ITodoService
     public async Task InitializeAsync()
     {
         var storedItems = await _fileStorage.LoadAsync();
-        var loadedItems = storedItems.Select(item =>
-            new TodoItem(item.Id, item.Title, item.Description, item.IsCompleted, item.CreatedAt, item.CompletedAt)).ToList();
-
-        if (loadedItems.Select(item => item.Id).Distinct().Count() != loadedItems.Count)
+        var firstPositionById = new Dictionary<Guid, int>();
+        for (var index = 0; index < storedItems.Count; index++)
         {
-            throw new InvalidDataException("Die gespeicherten ToDos enthalten doppelte IDs. Bitte prüfe die Datei, bevor du sie erneut lädst.");
+            var item = storedItems[index];
+            var position = index + 1;
+            // The domain constructor substitutes a new ID for Guid.Empty. Never
+            // do that to a stored item: a restart would change its identity.
+            if (item.Id == Guid.Empty)
+            {
+                throw new InvalidDataException(
+                    $"Aufgabe ohne gültige ID an Position {position}. Die Originaldatei bleibt unverändert.");
+            }
+
+            if (string.IsNullOrWhiteSpace(item.Title))
+            {
+                throw new InvalidDataException(
+                    $"Aufgabe an Position {position} hat keinen gültigen Titel. Die Originaldatei bleibt unverändert.");
+            }
+
+            if (!firstPositionById.TryAdd(item.Id, position))
+            {
+                throw new InvalidDataException(
+                    $"Aufgaben an Position {firstPositionById[item.Id]} und {position} haben dieselbe ID. " +
+                    "Die Originaldatei bleibt unverändert.");
+            }
         }
+
+        var loadedItems = storedItems.Select(item =>
+            TodoItem.FromStorage(item.Id, item.Title, item.Description, item.IsCompleted, item.CreatedAt, item.CompletedAt)).ToList();
 
         _todoList.ReplaceAll(loadedItems);
     }
@@ -34,9 +57,22 @@ public sealed class TodoService : ITodoService
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
+            var terms = NormalizeSearchText(searchTerm)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Select(term => (Original: term, Expanded: ExpandGermanSearchLetters(term)))
+                .ToArray();
             query = query.Where(item =>
-                item.Title.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
-                item.Description.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+            {
+                var title = NormalizeSearchText(item.Title);
+                var description = NormalizeSearchText(item.Description);
+                var expandedTitle = ExpandGermanSearchLetters(title);
+                var expandedDescription = ExpandGermanSearchLetters(description);
+                return terms.All(term =>
+                    ContainsSearchTerm(title, term.Original) ||
+                    ContainsSearchTerm(description, term.Original) ||
+                    expandedTitle.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase) ||
+                    expandedDescription.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase));
+            });
         }
 
         return query
@@ -61,15 +97,21 @@ public sealed class TodoService : ITodoService
 
     public async Task<(bool Success, string Message)> UpdateAsync(Guid id, string title, string description)
     {
-        var validationError = ValidateTitle(title);
-        if (validationError is not null)
-        {
-            return (false, validationError);
-        }
-
-        if (_todoList.FindById(id) is null)
+        var existing = _todoList.FindById(id);
+        if (existing is null)
         {
             return (false, "ToDo nicht gefunden.");
+        }
+
+        // Older files can contain longer titles. Only apply the current length
+        // limit to a changed title, not to an unrelated description update.
+        if (!string.Equals(title, existing.Title, StringComparison.Ordinal))
+        {
+            var validationError = ValidateTitle(title);
+            if (validationError is not null)
+            {
+                return (false, validationError);
+            }
         }
 
         var updatedItems = CloneItems();
@@ -107,13 +149,7 @@ public sealed class TodoService : ITodoService
 
     private List<TodoItem> CloneItems()
     {
-        return _todoList.Items.Select(item => new TodoItem(
-            item.Id,
-            item.Title,
-            item.Description,
-            item.IsCompleted,
-            item.CreatedAt,
-            item.CompletedAt)).ToList();
+        return _todoList.Items.Select(item => item.Copy()).ToList();
     }
 
     private async Task PersistThenReplaceAsync(IEnumerable<TodoItem> candidateItems)
@@ -133,6 +169,31 @@ public sealed class TodoService : ITodoService
         _todoList.ReplaceAll(candidates);
     }
 
+    private static bool ContainsSearchTerm(string text, string term) =>
+        text.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+        CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+            text, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+
+    private static string NormalizeSearchText(string text)
+    {
+        try
+        {
+            return text.Normalize();
+        }
+        catch (ArgumentException)
+        {
+            // If an in-memory string contains invalid UTF-16, still allow literal search.
+            return text;
+        }
+    }
+
+    // Expand real umlauts; do not contract ordinary letter pairs such as the "au" in Bauer.
+    private static string ExpandGermanSearchLetters(string text) => text
+        .Replace("ä", "ae").Replace("Ä", "Ae")
+        .Replace("ö", "oe").Replace("Ö", "Oe")
+        .Replace("ü", "ue").Replace("Ü", "Ue")
+        .Replace("ß", "ss").Replace("ẞ", "SS");
+
     private static string? ValidateTitle(string title)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -140,7 +201,11 @@ public sealed class TodoService : ITodoService
             return "Titel darf nicht leer sein.";
         }
 
-        if (title.Trim().Length > 80)
+        const int maxTitleCharacters = 80;
+        var trimmed = title.Trim();
+        // A composed accent or emoji can occupy several UTF-16 code units.
+        if (trimmed.Length > maxTitleCharacters &&
+            new StringInfo(trimmed).LengthInTextElements > maxTitleCharacters)
         {
             return "Titel darf maximal 80 Zeichen lang sein.";
         }

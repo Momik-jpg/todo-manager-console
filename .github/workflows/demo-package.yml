@@ -1,0 +1,60 @@
+name: Portable ToDo demo package
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/demo-package.yml
+      - scripts/verify-demo-package.py
+      - docs/demo-package.md
+      - '*.cs'
+      - '*.csproj'
+      - 'Models/**'
+      - 'Services/**'
+      - 'Storage/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Create the framework-dependent preview
+        run: |
+          dotnet publish 03-todo-manager-console.csproj -c Release --self-contained false -p:UseAppHost=false -p:DebugType=none -o "$RUNNER_TEMP/todo-demo"
+          cp docs/demo-package.md "$RUNNER_TEMP/todo-demo/README.md"
+          python scripts/verify-demo-package.py stamp "$RUNNER_TEMP/todo-demo"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TodoManager-demo
+          path: ${{ runner.temp }}/todo-demo
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    needs: package
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: TodoManager-demo
+          path: demo-package
+      - run: python scripts/verify-demo-package.py smoke demo-package
