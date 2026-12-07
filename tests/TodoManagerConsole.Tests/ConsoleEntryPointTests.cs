@@ -813,6 +813,36 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteConfirmationRestatesTheSelectedSameTitleRow()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Mathe","Description":"Noch üben","IsCompleted":false},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Mathe","Description":"Schon erledigt\nSeite 3","IsCompleted":true}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+        const string selection = @"Ausgewählt: 2. [Erledigt] Mathe | Schon erledigt\nSeite 3";
+
+        var cancelled = await RunAsync("6\n2\nNein\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, cancelled.ExitCode);
+        Assert.Empty(cancelled.Error);
+        Assert.Contains(selection, cancelled.Out);
+        Assert.Contains("«Mathe» wirklich löschen? [j/N]", cancelled.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+
+        var confirmed = await RunAsync("6\n2\nja\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, confirmed.ExitCode);
+        Assert.Empty(confirmed.Error);
+        Assert.Contains(selection, confirmed.Out);
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        Assert.Equal("00000000-0000-4000-8000-000000000001",
+            Assert.Single(saved.RootElement.EnumerateArray()).GetProperty("Id").GetString());
+    }
+
+    [Fact]
     public async Task ConfirmedDeletionRemovesOnlyTheDisplayedTask()
     {
         var created = await RunAsync("3\nAufgabe behalten\n\n\n3\nAufgabe löschen\n\n\n7\n", "--storage", StoragePath);

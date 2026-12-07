@@ -280,7 +280,7 @@ static async Task CreateTodoAsync(ITodoService service)
 
 static async Task EditTodoAsync(ITodoService service)
 {
-    var selected = SelectTodo(service, "bearbeiten");
+    var selected = SelectTodo(service, "bearbeiten", out _);
 
     if (selected is null)
     {
@@ -360,12 +360,14 @@ static async Task ToggleTodoStatusAsync(ITodoService service)
 
 static async Task DeleteTodoAsync(ITodoService service)
 {
-    var selected = SelectTodo(service, "löschen");
+    var selected = SelectTodo(service, "löschen", out var number);
     if (selected is null)
     {
         return;
     }
 
+    Console.WriteLine();
+    Console.WriteLine($"Ausgewählt: {FormatTodoRow(number, selected)}");
     Console.Write($"«{DisplayTaskText(selected.Title)}» wirklich löschen? [j/N]: ");
     if (!IsYes(Console.ReadLine()))
     {
@@ -381,8 +383,9 @@ static bool IsYes(string? answer) => answer?.Trim() is { } value &&
     (value.Equals("j", StringComparison.OrdinalIgnoreCase) ||
      value.Equals("ja", StringComparison.OrdinalIgnoreCase));
 
-static TodoItem? SelectTodo(ITodoService service, string action)
+static TodoItem? SelectTodo(ITodoService service, string action, out int number)
 {
+    number = 0;
     var allItems = service.GetAll();
 
     if (allItems.Count == 0)
@@ -402,6 +405,7 @@ static TodoItem? SelectTodo(ITodoService service, string action)
         return null;
     }
 
+    number = index + 1;
     return allItems[index];
 }
 
@@ -456,11 +460,15 @@ static void PrintTodoList(IReadOnlyList<TodoItem> items, IReadOnlySet<Guid>? mat
             continue;
         }
 
-        var status = item.IsCompleted ? "Erledigt" : "Offen";
-        var suffix = string.IsNullOrWhiteSpace(item.Description) ? string.Empty : $" | {DisplayTaskText(item.Description)}";
-
-        Console.WriteLine($"{i + 1}. [{status,-8}] {DisplayTaskText(item.Title)}{suffix}");
+        Console.WriteLine(FormatTodoRow(i + 1, item));
     }
+}
+
+static string FormatTodoRow(int number, TodoItem item)
+{
+    var status = item.IsCompleted ? "Erledigt" : "Offen";
+    var suffix = string.IsNullOrWhiteSpace(item.Description) ? string.Empty : $" | {DisplayTaskText(item.Description)}";
+    return $"{number}. [{status,-8}] {DisplayTaskText(item.Title)}{suffix}";
 }
 
 // Render one logical task per row; leave the stored title and description untouched.
