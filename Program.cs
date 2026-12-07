@@ -280,13 +280,14 @@ static async Task CreateTodoAsync(ITodoService service)
 
 static async Task EditTodoAsync(ITodoService service)
 {
-    var selected = SelectTodo(service, "bearbeiten", out _);
+    var selected = SelectTodo(service, "bearbeiten", out var number);
 
     if (selected is null)
     {
         return;
     }
 
+    PrintSelectedTodo(number, selected);
     Console.Write("Neuer Titel (Enter behält den aktuellen): ");
     var title = Console.ReadLine();
     if (title is null)
@@ -366,8 +367,7 @@ static async Task DeleteTodoAsync(ITodoService service)
         return;
     }
 
-    Console.WriteLine();
-    Console.WriteLine($"Ausgewählt: {FormatTodoRow(number, selected)}");
+    PrintSelectedTodo(number, selected);
     Console.Write($"«{DisplayTaskText(selected.Title)}» wirklich löschen? [j/N]: ");
     if (!IsYes(Console.ReadLine()))
     {
@@ -377,6 +377,12 @@ static async Task DeleteTodoAsync(ITodoService service)
 
     var result = await service.DeleteAsync(selected.Id);
     Console.WriteLine(result.Message);
+}
+
+static void PrintSelectedTodo(int number, TodoItem item)
+{
+    Console.WriteLine();
+    Console.WriteLine($"Ausgewählt: {FormatTodoRow(number, item)}");
 }
 
 static bool IsYes(string? answer) => answer?.Trim() is { } value &&

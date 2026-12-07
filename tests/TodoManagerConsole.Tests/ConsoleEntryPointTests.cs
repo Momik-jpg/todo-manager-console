@@ -813,6 +813,41 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task EditRestatesTheSelectedSameTitleRowBeforeAskingForChanges()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Mathe","Description":"Noch üben","IsCompleted":false},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Mathe","Description":"Schritt 3\nSeite 4","IsCompleted":true}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+        const string selected = @"Ausgewählt: 2. [Erledigt] Mathe | Schritt 3\nSeite 4";
+
+        var cancelled = await RunAsync("4\n2\n", "--storage", StoragePath);
+        Assert.Equal(0, cancelled.ExitCode);
+        Assert.Empty(cancelled.Error);
+        Assert.Contains(selected, cancelled.Out);
+        Assert.Contains("Eingabe abgebrochen", cancelled.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+
+        var edited = await RunAsync("4\n2\n\nRepetition ergänzt\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, edited.ExitCode);
+        Assert.Empty(edited.Error);
+        var picked = edited.Out.IndexOf(selected, StringComparison.Ordinal);
+        var prompt = edited.Out.IndexOf("Neuer Titel", StringComparison.Ordinal);
+        Assert.True(picked >= 0 && prompt > picked, edited.Out);
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        var descriptions = saved.RootElement.EnumerateArray().ToDictionary(
+            task => task.GetProperty("Id").GetString()!,
+            task => task.GetProperty("Description").GetString());
+        Assert.Equal("Noch üben", descriptions["00000000-0000-4000-8000-000000000001"]);
+        Assert.Equal("Repetition ergänzt", descriptions["00000000-0000-4000-8000-000000000002"]);
+    }
+
+    [Fact]
     public async Task DeleteConfirmationRestatesTheSelectedSameTitleRow()
     {
         const string fixture = """
