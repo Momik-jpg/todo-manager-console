@@ -77,7 +77,7 @@ public sealed class TodoService : ITodoService
 
         return query
             .OrderBy(item => item.IsCompleted)
-            .ThenByDescending(item => item.CreatedAt)
+            .ThenByDescending(item => item.CreatedAt?.SortTicks)
             .ToList();
     }
 
