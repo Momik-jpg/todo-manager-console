@@ -73,6 +73,14 @@ Beende beide App-Versionen und sichere die alte Datei ausserhalb des Repositorie
 
 Alte Aufgaben ohne Erstellungsdatum bleiben auch beim Speichern und Neustart undatiert. In der jeweiligen Statusgruppe stehen sie hinter Aufgaben mit bekanntem Datum.
 
+### Speicherort anzeigen
+
+`TodoManagerConsole --show-storage` zeigt den vollständigen Pfad zur lokalen Aufgaben-Datei.
+Mit `--show-storage --storage PFAD` wird ein ausdrücklich angegebenes Ziel geprüft.
+Die App liest dabei keine Aufgaben und erstellt weder Ordner noch Sperrdatei.
+Eine symbolische Dateiverknüpfung wird wie bei einer normalen Sitzung bis zum Ziel aufgelöst.
+Die Vorschau mit `--demo` hat keinen Speicherort.
+
 ## Tests
 
 ```powershell

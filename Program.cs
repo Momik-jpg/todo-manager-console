@@ -17,7 +17,7 @@ if (Console.IsOutputRedirected || Console.IsErrorRedirected)
     Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 }
 
-const string Usage = "Aufruf: TodoManagerConsole [--demo | --storage PFAD_ZUR_JSON_DATEI]";
+const string Usage = "Aufruf: TodoManagerConsole [--demo | [--show-storage] [--storage PFAD_ZUR_JSON_DATEI]]";
 if (args is ["--help"] or ["-h"])
 {
     Console.WriteLine(Usage);
@@ -28,6 +28,12 @@ if (args is ["--help"] or ["-h"])
 if (args is ["--demo"])
 {
     return await RunConsoleAsync(new DemoStorage(), demo: true);
+}
+
+var showStorage = args is ["--show-storage"] or ["--show-storage", "--storage", _];
+if (showStorage)
+{
+    args = args[1..];
 }
 
 string storagePath;
@@ -74,6 +80,14 @@ try
     if (Directory.Exists(storagePath))
     {
         throw new IOException("Der Speicherpfad ist ein Verzeichnis. Gib eine JSON-Datei an.");
+    }
+
+    if (showStorage)
+    {
+        // Resolve the same location as a normal session without reading
+        // task records, creating folders or opening the storage lock.
+        Console.WriteLine(storagePath);
+        return 0;
     }
 
     storageLock = StorageSessionLock.Acquire(storagePath);

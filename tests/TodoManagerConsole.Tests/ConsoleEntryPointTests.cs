@@ -520,6 +520,58 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowStoragePrintsAbsolutePathWithoutCreatingDirectory()
+    {
+        var path = Path.Combine(_directory, "Noch kein Profil", "Übungen.json");
+
+        var result = await RunAsync("", "--show-storage", "--storage", path);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(Path.GetFullPath(path), result.Out.TrimEnd('\r', '\n'));
+        Assert.Empty(result.Error);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+    }
+
+    [Fact]
+    public async Task ShowStorageLeavesEvenAnInvalidTaskFileAndItsDirectoryAlone()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, "{nicht lesbar");
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("", "--show-storage", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(Path.GetFullPath(StoragePath), result.Out.TrimEnd('\r', '\n'));
+        Assert.Empty(result.Error);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Equal(new[] { StoragePath }, Directory.GetFiles(Path.GetDirectoryName(StoragePath)!));
+    }
+
+    [Fact]
+    public async Task ShowStorageUsesTheNormalDefaultFilename()
+    {
+        var result = await RunAsync("", "--show-storage");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        var actual = result.Out.TrimEnd('\r', '\n');
+        Assert.True(Path.IsPathFullyQualified(actual));
+        Assert.Equal("todos.json", Path.GetFileName(actual));
+        Assert.Equal("TodoManagerConsole", Path.GetFileName(Path.GetDirectoryName(actual)));
+    }
+
+    [Fact]
+    public async Task DemoCannotBeCombinedWithShowStorage()
+    {
+        var result = await RunAsync("", "--show-storage", "--demo");
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.Out);
+        Assert.Contains("--show-storage", result.Error);
+    }
+
+    [Fact]
     public async Task MissingStoragePathReturnsUsageError()
     {
         var result = await RunAsync("", "--storage");
