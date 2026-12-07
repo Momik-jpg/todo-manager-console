@@ -10,6 +10,18 @@ public sealed class ConsoleEntryPointTests : IDisposable
     private string StoragePath => Path.Combine(_directory, "demo", "todo file.json");
 
     [Fact]
+    public async Task ListAndSearchSummarizeTheDisplayedTasksAndRefreshAfterStatusChange()
+    {
+        var result = await RunAsync("1\n\n8\n\n\n2\nTestlauf\n\n5\n1\n\n1\n\n7\n", "--demo");
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("ToDos: 3 (2 offen, 1 erledigt).", result.Out);
+        Assert.Contains("Treffer: 2 (2 offen, 0 erledigt).", result.Out);
+        Assert.Contains("Treffer: 1 (0 offen, 1 erledigt).", result.Out);
+        Assert.Contains("ToDos: 3 (1 offen, 2 erledigt).", result.Out);
+    }
+
+    [Fact]
     public async Task DemoSearchesSampleTasksAndDiscardsChangesOnRestart()
     {
         var used = await RunAsync("2\nmathe b24\n\n3\nNur im Demo\nSynthetisch\n\n2\nNur im Demo\n\n7\n", "--demo");

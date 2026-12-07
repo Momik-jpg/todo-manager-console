@@ -8,7 +8,8 @@ installieren, um den Ablauf hier anzusehen. Alle Aufgaben sind Beispiele.
 Wähle `2` und suche nach `Testlauf`:
 
 ```text
-Suchbegriff: 1. [Erledigt] Testlauf exportieren | Beispieldaten für die Demo
+Suchbegriff: Treffer: 1 (0 offen, 1 erledigt).
+3. [Erledigt] Testlauf exportieren | Beispieldaten für die Demo
 ```
 
 Wähle stattdessen `8` mit demselben Begriff. Die Aufgabe ist erledigt und
@@ -25,7 +26,8 @@ Beschreibung ein. Suche danach mit `8` nach `Chemie`:
 
 ```text
 Titel: Beschreibung (optional): ToDo wurde erstellt.
-Suchbegriff (Enter zeigt alle offenen ToDos): 1. [Offen   ] Chemie üben 🧪 | Ionen und Bindungen
+Suchbegriff (Enter zeigt alle offenen ToDos): Treffer: 1 (1 offen, 0 erledigt).
+1. [Offen   ] Chemie üben 🧪 | Ionen und Bindungen
 ```
 
 Nach `7` und einem Neustart derselben Demo findet die Suche nach `Chemie`

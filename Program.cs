@@ -230,6 +230,7 @@ static void SearchTodos(ITodoService service, bool openOnly = false)
         return;
     }
 
+    PrintStatusSummary("Treffer", filteredItems);
     var matchingIds = filteredItems.Select(item => item.Id).ToHashSet();
     PrintTodoList(service.GetAll(), matchingIds);
 }
@@ -413,7 +414,14 @@ static void PrintTodos(ITodoService service)
         return;
     }
 
+    PrintStatusSummary("ToDos", allItems);
     PrintTodoList(allItems);
+}
+
+static void PrintStatusSummary(string label, IReadOnlyList<TodoItem> items)
+{
+    int completed = items.Count(item => item.IsCompleted);
+    Console.WriteLine($"{label}: {items.Count} ({items.Count - completed} offen, {completed} erledigt).");
 }
 
 static void PrintTodoList(IReadOnlyList<TodoItem> items, IReadOnlySet<Guid>? matchingIds = null)
