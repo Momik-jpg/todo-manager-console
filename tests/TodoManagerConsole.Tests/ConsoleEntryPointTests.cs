@@ -141,6 +141,24 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.DoesNotContain("Mathematik üben", result.Out);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public async Task EndOfInputAtTaskSelectionCancelsWithoutSaving(int option)
+    {
+        var created = await RunAsync("3\nGeometrie\nB24\n\n7\n", "--storage", StoragePath);
+        Assert.Contains("ToDo wurde erstellt.", created.Out);
+        byte[] before = await File.ReadAllBytesAsync(StoragePath);
+
+        var aborted = await RunAsync($"{option}\n", "--storage", StoragePath);
+        Assert.Equal(0, aborted.ExitCode);
+        Assert.Empty(aborted.Error);
+        Assert.Contains("Auswahl abgebrochen. Keine Änderung gespeichert.", aborted.Out);
+        Assert.DoesNotContain("Ungültige Nummer.", aborted.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
     [Fact]
     public async Task DemoNeverOpensAnExplicitStorageFile()
     {

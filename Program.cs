@@ -280,7 +280,7 @@ static async Task CreateTodoAsync(ITodoService service)
 
 static async Task EditTodoAsync(ITodoService service)
 {
-    var selected = SelectTodo(service, "bearbeiten", out var number);
+    var selected = SelectTodo(service, "zum bearbeiten", out var number);
 
     if (selected is null)
     {
@@ -333,26 +333,12 @@ static async Task EditTodoAsync(ITodoService service)
 
 static async Task ToggleTodoStatusAsync(ITodoService service)
 {
-    var allItems = service.GetAll();
-
-    if (allItems.Count == 0)
+    var selected = SelectTodo(service, "für Statuswechsel", out _);
+    if (selected is null)
     {
-        Console.WriteLine("Keine ToDos vorhanden.");
         return;
     }
 
-    PrintTodoList(allItems);
-    Console.WriteLine();
-
-    Console.Write("Nummer des ToDos für Statuswechsel: ");
-
-    if (!TryGetSelection(allItems.Count, out var index))
-    {
-        Console.WriteLine("Ungültige Nummer.");
-        return;
-    }
-
-    var selected = allItems[index];
     var newStatus = !selected.IsCompleted;
 
     var result = await service.SetCompletedAsync(selected.Id, newStatus);
@@ -361,7 +347,7 @@ static async Task ToggleTodoStatusAsync(ITodoService service)
 
 static async Task DeleteTodoAsync(ITodoService service)
 {
-    var selected = SelectTodo(service, "löschen", out var number);
+    var selected = SelectTodo(service, "zum löschen", out var number);
     if (selected is null)
     {
         return;
@@ -389,7 +375,7 @@ static bool IsYes(string? answer) => answer?.Trim() is { } value &&
     (value.Equals("j", StringComparison.OrdinalIgnoreCase) ||
      value.Equals("ja", StringComparison.OrdinalIgnoreCase));
 
-static TodoItem? SelectTodo(ITodoService service, string action, out int number)
+static TodoItem? SelectTodo(ITodoService service, string actionPrompt, out int number)
 {
     number = 0;
     var allItems = service.GetAll();
@@ -403,36 +389,22 @@ static TodoItem? SelectTodo(ITodoService service, string action, out int number)
     PrintTodoList(allItems);
     Console.WriteLine();
 
-    Console.Write($"Nummer des ToDos zum {action}: ");
+    Console.Write($"Nummer des ToDos {actionPrompt}: ");
 
-    if (!TryGetSelection(allItems.Count, out var index))
+    var input = Console.ReadLine();
+    if (input is null)
+    {
+        Console.WriteLine("Auswahl abgebrochen. Keine Änderung gespeichert.");
+        return null;
+    }
+
+    if (!int.TryParse(input, out number) || number < 1 || number > allItems.Count)
     {
         Console.WriteLine("Ungültige Nummer.");
         return null;
     }
 
-    number = index + 1;
-    return allItems[index];
-}
-
-static bool TryGetSelection(int maxCount, out int selectedIndex)
-{
-    selectedIndex = -1;
-
-    var input = Console.ReadLine();
-
-    if (!int.TryParse(input, out var number))
-    {
-        return false;
-    }
-
-    if (number < 1 || number > maxCount)
-    {
-        return false;
-    }
-
-    selectedIndex = number - 1;
-    return true;
+    return allItems[number - 1];
 }
 
 static void PrintTodos(ITodoService service)
