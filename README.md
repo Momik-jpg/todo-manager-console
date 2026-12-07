@@ -76,7 +76,9 @@ Alte Aufgaben ohne Erstellungsdatum bleiben auch beim Speichern und Neustart und
 ### Speicherort anzeigen
 
 `TodoManagerConsole --show-storage` zeigt den vollständigen Pfad zur lokalen Aufgaben-Datei.
-Mit `--show-storage --storage PFAD` wird ein ausdrücklich angegebenes Ziel geprüft.
+Mit `--show-storage --storage PFAD` oder `--storage PFAD --show-storage` wird ein ausdrücklich angegebenes Ziel geprüft.
+Ein Schalter wie `--demo` wird nicht als Dateiname angenommen. Für einen absichtlich so benannten
+Dateinamen verwende einen Pfad wie `./--demo.json` oder einen absoluten Pfad.
 Die App liest dabei keine Aufgaben und erstellt weder Ordner noch Sperrdatei.
 Eine symbolische Dateiverknüpfung wird wie bei einer normalen Sitzung bis zum Ziel aufgelöst.
 Die Vorschau mit `--demo` hat keinen Speicherort.

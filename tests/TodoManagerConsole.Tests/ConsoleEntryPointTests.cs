@@ -571,6 +571,51 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Contains("--show-storage", result.Error);
     }
 
+    [Theory]
+    [InlineData("--demo")]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    public async Task AFlagCannotSilentlyBecomeTheTaskFilename(string flag)
+    {
+        Directory.CreateDirectory(_directory);
+        var start = CreateStartInfo("--storage", flag);
+        start.WorkingDirectory = _directory;
+
+        var result = await RunAsync("3\nFiktive Aufgabe\n\n\n7\n", start);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Empty(result.Out);
+        Assert.Contains("--storage", result.Error);
+        Assert.Empty(Directory.GetFileSystemEntries(_directory));
+    }
+
+    [Fact]
+    public async Task ShowStorageMayFollowTheExplicitPathAndStillDoesNotOpenIt()
+    {
+        var path = Path.Combine(_directory, "Unterordner fehlt", "Übungen.json");
+
+        var result = await RunAsync("", "--storage", path, "--show-storage");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(Path.GetFullPath(path), result.Out.TrimEnd('\r', '\n'));
+        Assert.Empty(result.Error);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(path)));
+    }
+
+    [Fact]
+    public async Task FlagShapedFilenameIsAcceptedOnlyWhenExpressedAsAPath()
+    {
+        Directory.CreateDirectory(_directory);
+        var explicitPath = Path.Combine(".", "--demo");
+        var start = CreateStartInfo("--storage", explicitPath);
+        start.WorkingDirectory = _directory;
+
+        var result = await RunAsync("3\nFiktive Aufgabe\n\n\n7\n", start);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(File.Exists(Path.Combine(_directory, "--demo")));
+    }
+
     [Fact]
     public async Task MissingStoragePathReturnsUsageError()
     {

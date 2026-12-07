@@ -30,10 +30,16 @@ if (args is ["--demo"])
     return await RunConsoleAsync(new DemoStorage(), demo: true);
 }
 
-var showStorage = args is ["--show-storage"] or ["--show-storage", "--storage", _];
-if (showStorage)
+var showStorageFirst = args is ["--show-storage"] or ["--show-storage", "--storage", _];
+var showStorageLast = args is ["--storage", _, "--show-storage"];
+var showStorage = showStorageFirst || showStorageLast;
+if (showStorageFirst)
 {
     args = args[1..];
+}
+else if (showStorageLast)
+{
+    args = args[..^1];
 }
 
 string storagePath;
@@ -50,7 +56,8 @@ try
         }
         storagePath = Path.Combine(appDataDirectory, "TodoManagerConsole", "todos.json");
     }
-    else if (args is ["--storage", var suppliedPath] && !string.IsNullOrWhiteSpace(suppliedPath))
+    else if (args is ["--storage", var suppliedPath] && !string.IsNullOrWhiteSpace(suppliedPath)
+        && suppliedPath != "-h" && !suppliedPath.StartsWith("--", StringComparison.Ordinal))
     {
         storagePath = Path.GetFullPath(suppliedPath);
     }
