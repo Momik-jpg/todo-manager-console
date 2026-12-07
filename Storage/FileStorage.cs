@@ -89,9 +89,18 @@ public sealed class FileStorage : IFileStorage
                 // is not a reason to move the store and start from scratch.
                 throw new InvalidDataException(UnsupportedFormatMessage, error);
             }
-            if (items is null || items.Any(item => item is null))
+            if (items is null || (items.Count > 0 && items.All(item => item is null)))
             {
                 throw new JsonException("Die ToDo-Datei muss eine Liste mit gültigen Einträgen enthalten.");
+            }
+
+            var missingTaskIndex = items.FindIndex(item => item is null);
+            if (missingTaskIndex >= 0)
+            {
+                // A null entry must not hide real tasks or trigger an empty start.
+                throw new InvalidDataException(
+                    $"Aufgabe an Position {missingTaskIndex + 1} ist null. " +
+                    "Prüfe eine Kopie der Datei. Die Originaldatei bleibt unverändert.");
             }
 
             for (var index = 0; index < items.Count; index++)

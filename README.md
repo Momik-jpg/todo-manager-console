@@ -17,7 +17,7 @@ Aufgaben werden atomar als JSON im lokalen Anwendungsordner gespeichert und beim
 Bei ungültigem oder leerem JSON wird die Originaldatei unverändert in eine
 eindeutige Sicherungsdatei neben `todos.json` verschoben. Die Konsole zeigt den
 Sicherungspfad an; danach kann mit einer leeren Liste weitergearbeitet werden.
-Auch `null` und Listen mit `null`-Einträgen werden als beschädigt behandelt. Gültiges JSON in einem nicht unterstützten Format, etwa ein versionsmarkierter Export oder ein Feld mit einem unerwarteten Werttyp, bleibt am ursprünglichen Pfad. Die App bricht ab und speichert nichts.
+Auch `null` und Listen, die nur `null` enthalten, werden als beschädigt behandelt. Steht `null` neben vorhandenen Aufgaben, nennt die App die betroffene Position und bricht ab, ohne die Datei zu verschieben oder zu speichern. Gültiges JSON in einem nicht unterstützten Format, etwa ein versionsmarkierter Export oder ein Feld mit einem unerwarteten Werttyp, bleibt am ursprünglichen Pfad. Die App bricht ab und speichert nichts.
 
 Die JSON-Datei muss UTF-8 verwenden (mit oder ohne BOM). Erkennt die App eine UTF-16- oder UTF-32-Datei am Byte Order Mark, verschiebt sie das Original nicht. Speichere zuerst eine separate Kopie als UTF-8 und öffne diese mit `--storage`.
 

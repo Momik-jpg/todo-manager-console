@@ -765,6 +765,23 @@ public sealed class ConsoleEntryPointTests : IDisposable
         return start;
     }
 
+    [Fact]
+    public async Task NullBesideExistingTasksStopsBeforeTheMenuAndPreservesTheStore()
+    {
+        var created = await RunAsync("3\nBehalten\nWichtige Beschreibung\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, created.ExitCode);
+        var json = (await File.ReadAllTextAsync(StoragePath)).Trim();
+        await File.WriteAllTextAsync(StoragePath, "[null," + json[1..]);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(1, result.ExitCode);
+        Assert.DoesNotContain("Auswahl:", result.Out);
+        Assert.Contains("Position 1", result.Error);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
     private static Task<(int ExitCode, string Out, string Error)> RunAsync(string input, params string[] arguments) =>
         RunAsync(input, CreateStartInfo(arguments));
 

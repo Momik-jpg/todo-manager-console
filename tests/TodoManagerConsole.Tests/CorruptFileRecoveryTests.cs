@@ -35,6 +35,21 @@ public sealed class CorruptFileRecoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task NullAlongsideRealTasksDoesNotQuarantineTheFileOrAllowSaving()
+    {
+        const string original = """[{"Id":"6473c1d1-6d65-4c32-ba97-58408006e5af","Title":"Behalten"}, null]""";
+        await File.WriteAllTextAsync(FilePath, original);
+        var storage = new FileStorage(FilePath);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => storage.LoadAsync());
+        Assert.Contains("Position 2", error.Message);
+        Assert.Null(storage.LastRecoveryBackupPath);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => storage.SaveAsync(Array.Empty<TodoStorageModel>()));
+        Assert.Equal(original, await File.ReadAllTextAsync(FilePath));
+        Assert.Equal(new[] { FilePath }, Directory.GetFiles(_directory));
+    }
+
+    [Fact]
     public async Task RepeatedRecovery_CreatesSeparateBackups()
     {
         var storage = new FileStorage(FilePath);
