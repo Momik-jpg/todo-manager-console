@@ -165,6 +165,29 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task FallBackHourSortsByInstantAndKeepsTheFileOrderOfTies()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000008","Title":"Später im wiederholten Zeitfenster","CreatedAt":"2026-10-25T02:15:00+01:00"},
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Derselbe Zeitpunkt in UTC","CreatedAt":"2026-10-25T01:15:00Z"},
+              {"Id":"00000000-0000-4000-8000-000000000003","Title":"Früher vor der Umstellung","CreatedAt":"2026-10-25T02:50:00+02:00"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var bytes = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("1\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("1. [Offen   ] Später im wiederholten Zeitfenster", result.Out);
+        Assert.Contains("2. [Offen   ] Derselbe Zeitpunkt in UTC", result.Out);
+        Assert.Contains("3. [Offen   ] Früher vor der Umstellung", result.Out);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(StoragePath));
+    }
+
+    [Fact]
     public async Task OpenSearchReflectsCompletionWithinTheSameSession()
     {
         var result = await RunAsync("5\n1\n\n8\nB24 Mathe\n\n7\n", "--demo");

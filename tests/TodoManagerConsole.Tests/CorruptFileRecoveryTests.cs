@@ -88,6 +88,8 @@ public sealed class CorruptFileRecoveryTests : IDisposable
     [InlineData("true")]
     [InlineData("""[{"Title":{"de":"Aufgabe","en":"Task"}}]""")]
     [InlineData("""[{"IsCompleted":"later"}]""")]
+    [InlineData("""[{"Title":"Original","CreatedAt":"kein Datum"}]""")]
+    [InlineData("""[{"Title":"Original","CompletedAt":123}]""")]
     public async Task SyntacticallyValidJsonInAnUnsupportedFormatRemainsInPlace(string original)
     {
         await File.WriteAllTextAsync(FilePath, original);
