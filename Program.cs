@@ -220,7 +220,7 @@ static async Task<int> RunConsoleCoreAsync(IFileStorage storage, bool demo)
             Pause();
         }
 
-        if (shouldRun && !Console.IsOutputRedirected)
+        if (shouldRun && !Console.IsInputRedirected && !Console.IsOutputRedirected)
         {
             Console.Clear();
         }

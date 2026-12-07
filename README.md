@@ -51,6 +51,14 @@ dotnet run --project 03-todo-manager-console.csproj -- --demo
 
 [Demo ohne Installation mitlesen](docs/demo-transcript.md).
 
+Wenn du Befehle aus einer Datei oder Pipe einliest, bleibt die bisherige Ausgabe im Terminal sichtbar. Ein kurzer Lauf mit fiktiven Aufgaben unter Bash:
+
+```bash
+printf '1\n\n7\n' | dotnet run --project 03-todo-manager-console.csproj -- --demo
+```
+
+Die leere Zeile bestätigt die Rückkehr von der Aufgabenliste zum Menü.
+
 Die Demo öffnet drei fiktive Aufgaben, darunter eine erledigte. Suche zum Beispiel nach «Mathe B24» oder probiere den Statuswechsel. Die Demo liest und schreibt keine Dateien. Änderungen gehen beim Beenden verloren.
 
 Ein erfolgreicher CI-Lauf «Portable ToDo demo package» stellt dasselbe Testpaket für Windows und Linux bereit. [Vorschau ohne SDK starten](docs/demo-package.md).
