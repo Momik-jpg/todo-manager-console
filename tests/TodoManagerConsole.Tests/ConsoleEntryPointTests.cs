@@ -194,6 +194,46 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(",\"Title\":null")]
+    [InlineData(",\"Title\":\" \\t\"")]
+    public async Task InvalidTitleIdentifiesTheStoredTaskAndDoesNotChangeTheFile(string titleField)
+    {
+        await AssertInvalidTaskListAsync(
+            "[{\"Id\":\"8b3e574c-e973-48a4-9ba5-79bbdad0034d\",\"Title\":\"Vorhanden\"}," +
+            "{\"Id\":\"13c13f39-ec73-4684-a337-815ccaaeb052\"" + titleField + "}]",
+            "Aufgabe an Position 2 hat keinen gültigen Titel.");
+    }
+
+    [Fact]
+    public async Task DuplicateIdIdentifiesBothStoredTasksAndDoesNotChangeTheFile()
+    {
+        const string json = """
+            [
+              {"Id":"8b3e574c-e973-48a4-9ba5-79bbdad0034d","Title":"Vorhanden"},
+              {"Id":"13c13f39-ec73-4684-a337-815ccaaeb052","Title":"Unabhängig"},
+              {"Id":"8b3e574c-e973-48a4-9ba5-79bbdad0034d","Title":"Doppelt"}
+            ]
+            """;
+        await AssertInvalidTaskListAsync(json, "Aufgaben an Position 1 und 3 haben dieselbe ID.");
+    }
+
+    private async Task AssertInvalidTaskListAsync(string json, string expected)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, json);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("3\nNeue Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains(expected, result.Error);
+        Assert.DoesNotContain("Auswahl:", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(StoragePath)!, "*.corrupt-*"));
+    }
+
     [Fact]
     public async Task OlderTaskWithoutCreationDateStaysUndatedAfterASaveAndRestart()
     {

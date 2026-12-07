@@ -18,24 +18,35 @@ public sealed class TodoService : ITodoService
     public async Task InitializeAsync()
     {
         var storedItems = await _fileStorage.LoadAsync();
+        var firstPositionById = new Dictionary<Guid, int>();
         for (var index = 0; index < storedItems.Count; index++)
         {
+            var item = storedItems[index];
+            var position = index + 1;
             // The domain constructor substitutes a new ID for Guid.Empty. Never
             // do that to a stored item: a restart would change its identity.
-            if (storedItems[index].Id == Guid.Empty)
+            if (item.Id == Guid.Empty)
             {
                 throw new InvalidDataException(
-                    $"Aufgabe ohne gültige ID an Position {index + 1}. Die Originaldatei bleibt unverändert.");
+                    $"Aufgabe ohne gültige ID an Position {position}. Die Originaldatei bleibt unverändert.");
+            }
+
+            if (string.IsNullOrWhiteSpace(item.Title))
+            {
+                throw new InvalidDataException(
+                    $"Aufgabe an Position {position} hat keinen gültigen Titel. Die Originaldatei bleibt unverändert.");
+            }
+
+            if (!firstPositionById.TryAdd(item.Id, position))
+            {
+                throw new InvalidDataException(
+                    $"Aufgaben an Position {firstPositionById[item.Id]} und {position} haben dieselbe ID. " +
+                    "Die Originaldatei bleibt unverändert.");
             }
         }
 
         var loadedItems = storedItems.Select(item =>
             TodoItem.FromStorage(item.Id, item.Title, item.Description, item.IsCompleted, item.CreatedAt, item.CompletedAt)).ToList();
-
-        if (loadedItems.Select(item => item.Id).Distinct().Count() != loadedItems.Count)
-        {
-            throw new InvalidDataException("Die gespeicherten ToDos enthalten doppelte IDs. Bitte prüfe die Datei, bevor du sie erneut lädst.");
-        }
 
         _todoList.ReplaceAll(loadedItems);
     }
