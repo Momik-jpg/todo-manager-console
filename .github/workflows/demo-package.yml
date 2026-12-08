@@ -3,7 +3,7 @@ name: Portable ToDo demo package
 on:
   pull_request:
     branches: [main]
-    paths:
+    paths: &demo_paths
       - .github/workflows/demo-package.yml
       - scripts/verify-demo-package.py
       - docs/demo-package.md
@@ -12,6 +12,9 @@ on:
       - 'Models/**'
       - 'Services/**'
       - 'Storage/**'
+  push:
+    branches: [main]
+    paths: *demo_paths
   workflow_dispatch:
 
 permissions:
@@ -19,7 +22,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
