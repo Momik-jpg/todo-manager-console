@@ -1,5 +1,7 @@
 # ToDo Manager
 
+Beim Bearbeiten anderer Felder bleiben vorhandene Erstellungs- und Abschlusszeitpunkte mit Zeitzonenoffset und Genauigkeit unverändert. Zeitpunkte mit Offset werden nach ihrem tatsächlichen Zeitpunkt sortiert. Ältere Angaben ohne Zeitzone bleiben unverändert und werden weiterhin nach ihrer ursprünglichen Uhrzeit eingeordnet.
+
 ## Kurz erklärt
 Der ToDo-Manager ist eine Console-App mit echter Datenspeicherung.  
 Aufgaben werden atomar als JSON im lokalen Anwendungsordner gespeichert und beim nächsten Start wieder geladen.

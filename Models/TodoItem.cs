@@ -3,12 +3,14 @@ namespace TodoManagerConsole.Models;
 public sealed class TodoItem
 {
     public TodoItem(Guid id, string title, string description, bool isCompleted, DateTime? createdAt, DateTime? completedAt)
-        : this(id, title, description, isCompleted, createdAt, completedAt, preserveStoredText: false)
+        : this(id, title, description, isCompleted,
+            createdAt is { } created ? TodoTimestamp.FromDateTime(created) : null,
+            completedAt is { } completed ? TodoTimestamp.FromDateTime(completed) : null, preserveStoredText: false)
     {
     }
 
-    private TodoItem(Guid id, string title, string? description, bool isCompleted, DateTime? createdAt,
-        DateTime? completedAt, bool preserveStoredText)
+    private TodoItem(Guid id, string title, string? description, bool isCompleted, TodoTimestamp? createdAt,
+        TodoTimestamp? completedAt, bool preserveStoredText)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
@@ -32,9 +34,9 @@ public sealed class TodoItem
 
     public bool IsCompleted { get; private set; }
 
-    public DateTime? CreatedAt { get; }
+    public TodoTimestamp? CreatedAt { get; }
 
-    public DateTime? CompletedAt { get; private set; }
+    public TodoTimestamp? CompletedAt { get; private set; }
 
     public void Update(string title, string description)
     {
@@ -56,7 +58,7 @@ public sealed class TodoItem
         if (completed && !IsCompleted)
         {
             IsCompleted = true;
-            CompletedAt = DateTime.UtcNow;
+            CompletedAt = TodoTimestamp.FromDateTime(DateTime.UtcNow);
             return;
         }
 
@@ -68,7 +70,7 @@ public sealed class TodoItem
     }
 
     internal static TodoItem FromStorage(Guid id, string title, string? description, bool isCompleted,
-        DateTime? createdAt, DateTime? completedAt) =>
+        TodoTimestamp? createdAt, TodoTimestamp? completedAt) =>
         new(id, title, description, isCompleted, createdAt, completedAt, preserveStoredText: true);
 
     internal TodoItem Copy() => FromStorage(Id, Title, Description, IsCompleted, CreatedAt, CompletedAt);

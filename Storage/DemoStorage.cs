@@ -1,3 +1,5 @@
+using TodoManagerConsole.Models;
+
 namespace TodoManagerConsole.Storage;
 
 internal sealed class DemoStorage : IFileStorage
@@ -11,23 +13,23 @@ internal sealed class DemoStorage : IFileStorage
             Id = new Guid("00000000-0000-4000-8000-000000000001"),
             Title = "Mathematik üben",
             Description = "Raum B24",
-            CreatedAt = ExampleDay.AddHours(2)
+            CreatedAt = TodoTimestamp.FromDateTime(ExampleDay.AddHours(2))
         },
         new()
         {
             Id = new Guid("00000000-0000-4000-8000-000000000002"),
             Title = "Projekt-README prüfen",
             Description = "Startbefehl und Beispiel ergänzen",
-            CreatedAt = ExampleDay.AddHours(1)
+            CreatedAt = TodoTimestamp.FromDateTime(ExampleDay.AddHours(1))
         },
         new()
         {
             Id = new Guid("00000000-0000-4000-8000-000000000003"),
             Title = "Testlauf exportieren",
             Description = "Beispieldaten für die Demo",
-            CreatedAt = ExampleDay,
+            CreatedAt = TodoTimestamp.FromDateTime(ExampleDay),
             IsCompleted = true,
-            CompletedAt = ExampleDay.AddMinutes(20)
+            CompletedAt = TodoTimestamp.FromDateTime(ExampleDay.AddMinutes(20))
         }
     ];
 

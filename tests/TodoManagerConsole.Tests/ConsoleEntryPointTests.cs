@@ -120,6 +120,73 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.True(items["Geometrie"].GetProperty("IsCompleted").GetBoolean());
     }
 
+    [Theory]
+    [InlineData("America/Los_Angeles")]
+    [InlineData("Europe/Zurich")]
+    public async Task OffsetTimestampsSortByInstantAndRemainUnchangedAfterEditing(string timezone)
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Früher in UTC","CreatedAt":"2026-12-02T08:00:00.1000000Z"},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Später mit Offset","CreatedAt":"2026-12-02T10:30:00.1234567+02:00"},
+              {"Id":"00000000-0000-4000-8000-000000000003","Title":"Alte lokale Angabe","CreatedAt":"2026-12-02T08:15:00.2500000"},
+              {"Id":"00000000-0000-4000-8000-000000000004","Title":"Abgeschlossen","IsCompleted":true,"CompletedAt":"2026-12-02T10:00:00.1234000-05:00"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+
+        var start = CreateStartInfo("--storage", StoragePath);
+        start.Environment["TZ"] = timezone;
+        var result = await RunAsync("1\n\n4\n1\n\nErgänzung\n\n7\n", start);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("1. [Offen   ] Später mit Offset", result.Out);
+        Assert.Contains("2. [Offen   ] Alte lokale Angabe", result.Out);
+        Assert.Contains("3. [Offen   ] Früher in UTC", result.Out);
+        Assert.Contains("ToDo wurde aktualisiert.", result.Out);
+        using var original = JsonDocument.Parse(fixture);
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        var tasks = saved.RootElement.EnumerateArray().ToDictionary(item => item.GetProperty("Id").GetString()!);
+        Assert.Equal("Ergänzung", tasks["00000000-0000-4000-8000-000000000002"].GetProperty("Description").GetString());
+        foreach (var before in original.RootElement.EnumerateArray())
+        {
+            var after = tasks[before.GetProperty("Id").GetString()!];
+            foreach (var field in new[] { "CreatedAt", "CompletedAt" })
+            {
+                if (before.TryGetProperty(field, out var timestamp))
+                {
+                    Assert.Equal(timestamp.GetString(), after.GetProperty(field).GetString());
+                }
+            }
+        }
+        Assert.False(tasks["00000000-0000-4000-8000-000000000004"].TryGetProperty("CreatedAt", out _));
+    }
+
+    [Fact]
+    public async Task FallBackHourSortsByInstantAndKeepsTheFileOrderOfTies()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000008","Title":"Später im wiederholten Zeitfenster","CreatedAt":"2026-10-25T02:15:00+01:00"},
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Derselbe Zeitpunkt in UTC","CreatedAt":"2026-10-25T01:15:00Z"},
+              {"Id":"00000000-0000-4000-8000-000000000003","Title":"Früher vor der Umstellung","CreatedAt":"2026-10-25T02:50:00+02:00"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var bytes = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("1\n\n7\n", "--storage", StoragePath);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains("1. [Offen   ] Später im wiederholten Zeitfenster", result.Out);
+        Assert.Contains("2. [Offen   ] Derselbe Zeitpunkt in UTC", result.Out);
+        Assert.Contains("3. [Offen   ] Früher vor der Umstellung", result.Out);
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(StoragePath));
+    }
+
     [Fact]
     public async Task OpenSearchReflectsCompletionWithinTheSameSession()
     {
