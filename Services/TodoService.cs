@@ -6,6 +6,9 @@ namespace TodoManagerConsole.Services;
 
 public sealed class TodoService : ITodoService
 {
+    private const CompareOptions SearchOptions = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+    private static readonly CompareInfo SearchComparer = CultureInfo.InvariantCulture.CompareInfo;
+
     private readonly TodoList _todoList;
     private readonly IFileStorage _fileStorage;
 
@@ -59,7 +62,11 @@ public sealed class TodoService : ITodoService
         {
             var terms = NormalizeSearchText(searchTerm)
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                .Select(term => (Original: term, Expanded: ExpandGermanSearchLetters(term)))
+                .Select(term => (
+                    Original: term,
+                    Expanded: ExpandGermanSearchLetters(term),
+                    // An ignorable term otherwise matches even an unrelated string at index 0.
+                    HasSearchWeight: SearchComparer.Compare(term, string.Empty, SearchOptions) != 0))
                 .ToArray();
             query = query.Where(item =>
             {
@@ -68,8 +75,8 @@ public sealed class TodoService : ITodoService
                 var expandedTitle = ExpandGermanSearchLetters(title);
                 var expandedDescription = ExpandGermanSearchLetters(description);
                 return terms.All(term =>
-                    ContainsSearchTerm(title, term.Original) ||
-                    ContainsSearchTerm(description, term.Original) ||
+                    ContainsSearchTerm(title, term.Original, term.HasSearchWeight) ||
+                    ContainsSearchTerm(description, term.Original, term.HasSearchWeight) ||
                     expandedTitle.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase) ||
                     expandedDescription.Contains(term.Expanded, StringComparison.OrdinalIgnoreCase));
             });
@@ -169,10 +176,9 @@ public sealed class TodoService : ITodoService
         _todoList.ReplaceAll(candidates);
     }
 
-    private static bool ContainsSearchTerm(string text, string term) =>
+    private static bool ContainsSearchTerm(string text, string term, bool hasSearchWeight) =>
         text.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-        CultureInfo.InvariantCulture.CompareInfo.IndexOf(
-            text, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+        (hasSearchWeight && SearchComparer.IndexOf(text, term, SearchOptions) >= 0);
 
     private static string NormalizeSearchText(string text)
     {

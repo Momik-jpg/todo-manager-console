@@ -49,6 +49,21 @@ public sealed class TaskSearchTests
         Assert.Equal("Mühlestraße B24", fixture.Description);
     }
 
+    [Theory]
+    [InlineData("\u0301")]
+    [InlineData("\u00ad")]
+    [InlineData("\u200d")]
+    public void SearchTermsIgnoredByCollationStillRequireALiteralMatch(string term)
+    {
+        var items = new TodoList();
+        var match = TodoItem.Create("Markierung", term + "Beschreibung");
+        items.ReplaceAll([match, TodoItem.Create("Einkaufen", "Liste schreiben")]);
+        var service = new TodoService(items, new NoIoStorage());
+
+        Assert.Same(match, Assert.Single(service.GetAll(term)));
+        Assert.Empty(service.GetAll(term + " Einkaufen"));
+    }
+
     private sealed class NoIoStorage : IFileStorage
     {
         public Task<IReadOnlyList<TodoStorageModel>> LoadAsync() => throw new InvalidOperationException();
