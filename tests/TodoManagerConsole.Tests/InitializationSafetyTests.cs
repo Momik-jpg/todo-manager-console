@@ -41,7 +41,8 @@ public sealed class InitializationSafetyTests
         list.Add(original);
         var service = new TodoService(list, storage);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => service.InitializeAsync());
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => service.InitializeAsync());
+        Assert.Contains("Position 2", error.Message);
 
         Assert.Same(original, Assert.Single(service.GetAll()));
         Assert.Equal(0, storage.SaveCount);
