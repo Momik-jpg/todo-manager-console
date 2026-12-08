@@ -874,6 +874,31 @@ public sealed class ConsoleEntryPointTests : IDisposable
     }
 
     [Fact]
+    public async Task LiteralFieldSeparatorDoesNotLookLikeATitleWithADescription()
+    {
+        const string fixture = """
+            [
+              {"Id":"00000000-0000-4000-8000-000000000001","Title":"Mathe | Raum B24","CreatedAt":"2026-12-03T08:00:00Z"},
+              {"Id":"00000000-0000-4000-8000-000000000002","Title":"Mathe","Description":"Raum B24","CreatedAt":"2026-12-02T08:00:00Z"},
+              {"Id":"00000000-0000-4000-8000-000000000003","Title":"Chemie","Description":"Raum 1 | Raum 2","CreatedAt":"2026-12-01T08:00:00Z"}
+            ]
+            """;
+        Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+        await File.WriteAllTextAsync(StoragePath, fixture);
+        var before = await File.ReadAllBytesAsync(StoragePath);
+
+        var result = await RunAsync("1\n\n6\n1\nNein\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Contains(@"1. [Offen   ] Mathe \| Raum B24", result.Out);
+        Assert.Contains("2. [Offen   ] Mathe | Raum B24", result.Out);
+        Assert.Contains(@"3. [Offen   ] Chemie | Raum 1 \| Raum 2", result.Out);
+        Assert.Contains(@"«Mathe \| Raum B24» wirklich löschen? [j/N]", result.Out);
+        Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
+    }
+
+    [Fact]
     public async Task DirectionalFormattingIsVisibleWithoutChangingTasksOrOrdinaryUnicode()
     {
         const string fixture = """
