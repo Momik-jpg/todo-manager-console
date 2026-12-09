@@ -149,15 +149,22 @@ public sealed class FileStorage : IFileStorage
         }
 
         var temporaryPath = $"{_filePath}.{Guid.NewGuid():N}.tmp";
+        var writeOptions = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+            BufferSize = 4096,
+            Options = FileOptions.Asynchronous | FileOptions.WriteThrough
+        };
+        if (!OperatingSystem.IsWindows())
+        {
+            writeOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
         try
         {
-            await using (var stream = new FileStream(
-                temporaryPath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                bufferSize: 4096,
-                FileOptions.Asynchronous | FileOptions.WriteThrough))
+            await using (var stream = new FileStream(temporaryPath, writeOptions))
             {
                 await JsonSerializer.SerializeAsync(stream, items, JsonOptions);
                 await stream.FlushAsync();
@@ -169,6 +176,12 @@ public sealed class FileStorage : IFileStorage
             {
                 // The application lock is cooperative; an editor can still change the file.
                 await EnsureUnchangedAsync(_lastRevision);
+            }
+
+            // A rename publishes the staging file's permissions with its contents.
+            if (!OperatingSystem.IsWindows() && File.Exists(_filePath))
+            {
+                File.SetUnixFileMode(temporaryPath, File.GetUnixFileMode(_filePath));
             }
 
             File.Move(temporaryPath, _filePath, overwrite: !_revisionKnown || _lastRevision is not null);
