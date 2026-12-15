@@ -1098,6 +1098,30 @@ public sealed class ConsoleEntryPointTests : IDisposable
         Assert.Equal(before, await File.ReadAllBytesAsync(StoragePath));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead)]
+    public async Task SavingKeepsUnixPermissionsAndCreatesPrivateTaskFiles(UnixFileMode? previousMode)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        if (previousMode is { } mode)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(StoragePath)!);
+            await File.WriteAllTextAsync(StoragePath, "[]");
+            File.SetUnixFileMode(StoragePath, mode);
+        }
+
+        var result = await RunAsync("3\nSynthetische Aufgabe\n\n\n7\n", "--storage", StoragePath);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(result.Error);
+        Assert.Equal(previousMode ?? (UnixFileMode.UserRead | UnixFileMode.UserWrite),
+            File.GetUnixFileMode(StoragePath));
+        using var saved = JsonDocument.Parse(await File.ReadAllTextAsync(StoragePath));
+        Assert.Equal("Synthetische Aufgabe", saved.RootElement[0].GetProperty("Title").GetString());
+    }
+
     private static Process Start(params string[] arguments) =>
         Process.Start(CreateStartInfo(arguments)) ?? throw new InvalidOperationException("Could not start the console app.");
 

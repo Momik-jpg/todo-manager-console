@@ -5,6 +5,7 @@ Beim Bearbeiten anderer Felder bleiben vorhandene Erstellungs- und Abschlusszeit
 ## Kurz erklärt
 Der ToDo-Manager ist eine Console-App mit echter Datenspeicherung.  
 Aufgaben werden atomar als JSON im lokalen Anwendungsordner gespeichert und beim nächsten Start wieder geladen.
+Unter Linux übernimmt das atomare Speichern die Berechtigungsbits einer vorhandenen Aufgabendatei. Neue Aufgabendateien erhalten Lese- und Schreibrechte für ihren Besitzer.
 
 ## Was kann das Projekt?
 - Aufgaben erstellen, bearbeiten und löschen
